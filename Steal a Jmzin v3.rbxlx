@@ -1,0 +1,1120 @@
+<roblox version="4"><Item class="ServerScriptService"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script"><Properties><string name="Name">Jogo</string><ProtectedString name="Source"><![CDATA[local Players,RS,DSS,MPS,Debris,TextService,Lighting=game:GetService("Players"),game:GetService("ReplicatedStorage"),game:GetService("DataStoreService"),game:GetService("MarketplaceService"),game:GetService("Debris"),game:GetService("TextService"),game:GetService("Lighting")
+
+-- ===== CONFIGURE AQUI =====
+local ADMINS={"THEUSrps",111111111,222222222} -- nick ou UserId (troque os 2 números)
+local PASSES={Tapete=0,Dinheiro2x=0,VIP=0} -- IDs dos seus Game Passes
+local PRODUCTS={Dinheiro=0,Giro=0} -- IDs dos seus Developer Products
+-- ==========================
+
+local function store(n) local ok,s=pcall(DSS.GetDataStore,DSS,n) return ok and s or nil end
+local DB,CODES=store("assalto_v3"),store("assalto_codes")
+local remote=Instance.new("RemoteEvent") remote.Name="R" remote.Parent=RS
+local RAR={"Comum","Raro","Épico","Lendário","Mítico","Divino","Secreto","OG"}
+local WEIGHT={50,25,12,7,3.5,1.6,.7,.2}
+local RCOL={Color3.fromRGB(190,190,190),Color3.fromRGB(60,150,255),Color3.fromRGB(170,80,255),Color3.fromRGB(255,190,30),Color3.fromRGB(255,60,90),Color3.fromRGB(255,120,220),Color3.fromRGB(30,30,30),Color3.fromRGB(0,255,200)}
+local LIST={}
+local names={
+{"Pombolino Pipoca","Sapetto Chinelo","Formigão Marmita"},
+{"Capivarini Boleto","Gatolho Ventilador","Peixoni Guarda-Chuva"},
+{"Jacarelo Sanfona","Tatuzzo Liquidificador","Corujita Cafeteira"},
+{"Galinhoni Turbo","Bodezzo Trombone","Polvino Cabeleireiro"},
+{"Onçarella Foguete","Preguiçone Despertador","Tubaranga Skate"},
+{"Araruna Celestina","Boizão Trovoada","Lhamarino Aurora"},
+{"Sombralino Geladeira","O Grande Pastelone","Minhocosmo"},
+{"Vovô Miolão","Caramelo Primordiale","Zé Infinitino"}}
+local price={100,900,6e3,4e4,3e5,2e6,15e6,1e8}
+for r,t in names do for k,n in t do table.insert(LIST,{n=n,r=r,p=math.floor(price[r]*(1+(k-1)*.6)),i=math.floor(price[r]*(1+(k-1)*.6)/(25+r*5))+1}) end end
+local TPL={}
+local SSt=game:GetService("ServerStorage")
+local function hasPack() for _,c in SSt:GetChildren() do if c.Name~="FuseMachine" then return true end end return false end
+if not hasPack() then
+ local ok,pack=pcall(function() return game:GetService("InsertService"):LoadAsset(130299534856828) end)
+ if ok and pack then pack.Name="Brainrots" pack.Parent=SSt else warn("Pacote de brainrots não carregou:",pack) end
+end
+for _,d in SSt:GetDescendants() do if d:IsA("LuaSourceContainer") then d:Destroy() end end
+do
+ local BAD={"lava","galaxy","galaxia","candy","bloodrot","celestial","yinyang","yin yang","radioactive","cursed","divine","gold","golden","diamond","rainbow","hacker","ouro","diamante","lucky block","machine"}
+ local KNOW={{"noobini",1},{"lirili",1},{"tim cheese",1},{"fluriflura",1},{"talpa",1},{"svinina",1},{"pipi kiwi",1},{"trippi",2},{"gangster",2},{"tung",2},{"boneca",2},{"ta ta ta",2},{"cappuccino",3},{"brr brr",3},{"trulimero",3},{"bambini",3},{"chimpanzini",4},{"ballerina",4},{"burbaloni",4},{"chef crab",4},{"frigo",5},{"orangutini",5},{"rhino",5},{"bombardiro",5},{"cocofanto",6},{"tralalero",6},{"odin",6},{"girafa",6},{"vaca saturno",7},{"grande",7},{"matteo",7},{"tralaleritos",7},{"dragon",8},{"garama",8},{"strawberry",8}}
+ local found,seen={},{}
+ local function bad(n) n=n:lower() for _,w in BAD do if n==w or n:match("^"..w.."[%s_%-]") or n:match("[%s_%-%(]"..w.."%)?$") then return true end end return false end
+ local function scan(o) for _,c in o:GetChildren() do if c.Name~="FuseMachine" and not bad(c.Name) then
+   if c:IsA("MeshPart") or (c:IsA("Model") and c:FindFirstChildWhichIsA("BasePart")) then
+    if not seen[c.Name] then seen[c.Name]=true table.insert(found,c) end
+   else scan(c) end
+ end end end
+ scan(SSt)
+ local all={}
+ if #found>0 then
+  for k,o in found do
+   local r for _,e in KNOW do if o.Name:lower():find(e[1],1,true) then r=e[2] end end
+   table.insert(all,{n=o.Name,r=r or math.min(8,1+math.floor((k-1)*8/#found)),o=o})
+  end
+  table.sort(all,function(a,b) if a.r~=b.r then return a.r<b.r end local an,bn=a.n:lower():find("noobini")~=nil,b.n:lower():find("noobini")~=nil if an~=bn then return an end return a.n<b.n end)
+ else
+  warn("NENHUM brainrot do pacote encontrado. Usando bonecos provisórios.")
+  for r,t in names do for _,n in t do table.insert(all,{n=n,r=r}) end end
+ end
+ LIST={}
+ for k,e in all do
+  local p=math.floor(price[e.r]*(1+(k%3)*.6))
+  LIST[k]={n=e.n,r=e.r,p=p,i=math.floor(p/(25+e.r*5))+1} TPL[k]=e.o
+ end
+ if #LIST>=12 then for k=#LIST-3,#LIST do LIST[k].f=true end end
+end
+local BASE=#LIST
+local FUS,byR={},{}
+for i,d in LIST do if d.f then table.insert(FUS,i) else byR[d.r]=byR[d.r] or {} table.insert(byR[d.r],i) end end
+local function pick(r) for q=r,1,-1 do if byR[q] then return byR[q][math.random(#byR[q])] end end return 1 end
+local LUCKY={}
+for k,e in {{"Mítica",5,5e5},{"Divina",6,3e6},{"Secreta",7,2e7},{"Admin",8,5e7}} do table.insert(LIST,{n="Lucky Block "..e[1],r=e[2],p=e[3],i=0,lucky=e[2],admin=k==4}) LUCKY[k]=#LIST end
+local MUT={{n="Normal",x=1},{n="Ouro",x=1.5,c=Color3.fromRGB(255,200,30),w=8},{n="Diamante",x=2,c=Color3.fromRGB(90,230,255),w=4},{n="Rainbow",x=4,w=1.5},{n="Hacker",x=8,c=Color3.fromRGB(0,255,80),w=0}}
+local function ev_(i,r,g,b,x,t) t.i,t.c,t.x=i,Color3.fromRGB(r,g,b),x return t end
+local EVENTS={Hacker=ev_("",0,200,70,4,{hack=25,night=true}),["Chuva de Ouro"]=ev_("",240,190,20,2,{gold=50}),["Tempestade de Diamante"]=ev_("",40,190,240,2.5,{dia=35}),["Festa Arco-Íris"]=ev_("",240,80,200,3,{rain=25}),["Noite das Estrelas"]=ev_("⭐",50,40,130,3,{luck=5,night=true}),["Gravidade Lunar"]=ev_("",130,130,180,2,{grav=true}),Turbo=ev_("",250,120,20,1.5,{fast=2.5}),["Disco Maluco"]=ev_("",200,40,240,2,{disco=true}),["Dinheiro em Dobro"]=ev_("",30,160,60,1.5,{money=2})}
+local ev,active={},{}
+local useWheel
+local function val(id,m,tr) local x=1 for _,t in tr or {} do if EVENTS[t] then x+=EVENTS[t].x-1 end end return LIST[id].i*({1,1.5,2,4,8})[m]*x end
+local data,plots,carry,pending={},{},{},{}
+
+local function P(props,parent) local p=Instance.new(props.Class or "Part") props.Class=nil p.Anchored=true p.TopSurface=0 p.BottomSurface=0 for k,v in props do p[k]=v end p.Parent=parent or workspace return p end
+local function V(x,y,z) return Vector3.new(x,y,z) end
+local function C(r,g,b) return Color3.fromRGB(r,g,b) end
+local function label(part,text,color,h)
+ local g=Instance.new("BillboardGui",part) g.Size=UDim2.fromScale(9,h or 2.4) g.StudsOffset=V(0,4,0) g.MaxDistance=90
+ local t=Instance.new("TextLabel",g) t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextScaled=true t.Font=Enum.Font.FredokaOne t.TextColor3=color or Color3.new(1,1,1) t.TextStrokeTransparency=0 t.Text=text
+ return t
+end
+local function fmt(n) local s={"","K","M","B","T"} local i=1 while n>=1000 and i<5 do n/=1000 i+=1 end return (i==1 and tostring(math.floor(n)) or string.format("%.1f",n))..s[i] end
+local function send(p,...) if p then remote:FireClient(p,...) else remote:FireAllClients(...) end end
+local function msg(p,t) send(p,"msg",t) end
+local function isAdmin(p) for _,a in ADMINS do if a==p.UserId or (type(a)=="string" and a:lower()==p.Name:lower()) then return true end end return false end
+
+local function proc(id,m,cf)
+ local d,mu=LIST[id],MUT[m]
+ local mo=Instance.new("Model") mo.Name=d.n
+ local root=P({Name="Root",Size=V(1,1,1),Transparency=1,CanCollide=false,CFrame=cf},mo) mo.PrimaryPart=root
+ local rng=Random.new(id*77)
+ local col=mu.c or Color3.fromHSV(rng:NextNumber(),.65,.95)
+ local s=1+d.r*.09
+ local function part(size,off,color,shape,leg)
+  local p=P({Size=size*s,CFrame=cf*(off+off.Position*(s-1)),Color=color or col,CanCollide=false,CanQuery=false,Material=(m>1 and m~=4) and Enum.Material.Neon or Enum.Material.SmoothPlastic},mo)
+  if shape then local sm=Instance.new("SpecialMesh",p) sm.MeshType=shape end
+  p:SetAttribute("O",root.CFrame:ToObjectSpace(p.CFrame)) p:SetAttribute("L",leg or 0)
+  if m==4 and not color then p:AddTag("Rainbow") end
+  return p
+ end
+ local Sph,Cyl=Enum.MeshType.Sphere,Enum.MeshType.Cylinder
+ local kind=id%4
+ part(V(2.6,kind==1 and 3.2 or 2.2,2),CFrame.new(0,2,0),nil,kind~=2 and Sph or nil)
+ part(V(1.9,1.8,1.8),CFrame.new(0,3.6,-.6),nil,Sph)
+ for _,x in {-.45,.45} do
+  part(V(.65,.75,.3),CFrame.new(x,3.85,-1.4),Color3.new(1,1,1),Sph)
+  part(V(.3,.35,.2),CFrame.new(x,3.85,-1.58),Color3.new(0,0,0),Sph)
+  part(V(.6,1.5,.6),CFrame.new(x*1.6,.7,0),C(60,45,40),nil,x<0 and -1 or 1)
+  part(V(1,.4,1.3),CFrame.new(x*1.6,.1,-.3),C(240,140,40),nil,x<0 and -1 or 1)
+  part(V(.45,1.6,.45),CFrame.new(x*3.4,2.2,0)*CFrame.Angles(0,0,x),nil,nil,x<0 and 1 or -1)
+ end
+ local acc=Color3.fromHSV(rng:NextNumber(),.8,1)
+ if kind==0 then part(V(1.3,.8,1),CFrame.new(0,3.2,-1.7),C(255,160,30),Sph)
+ elseif kind==1 then part(V(2.2,.25,2.2),CFrame.new(0,4.6,-.6),acc) part(V(1.3,.9,1.3),CFrame.new(0,5.1,-.6),acc)
+ elseif kind==2 then for _,x in {-1,1} do part(V(.4,1.6,.4),CFrame.new(x*.6,4.8,-.4)*CFrame.Angles(0,0,-x*.4),acc) end
+ else for _,x in {-1,1} do part(V(2,.2,1.2),CFrame.new(x*2,3,.6)*CFrame.Angles(0,0,x*.35),acc) end end
+ if m==5 then local e=Instance.new("ParticleEmitter",root) e.Color=ColorSequence.new(mu.c) e.Rate=14 e.Size=NumberSequence.new(.35) e.Lifetime=NumberRange.new(1,2) e.Speed=NumberRange.new(3) e.LightEmission=1 end
+ label(root,d.n.."\n"..(m>1 and mu.n.." · " or "")..RAR[d.r].."\n$"..fmt(d.i*mu.x).."/s",m>1 and (mu.c or C(255,100,255)) or RCOL[d.r],3.6).Parent.StudsOffset=V(0,7+d.r*.4,0)
+ mo:SetAttribute("Walk",false) mo:AddTag("Rot") mo.Parent=workspace
+ return mo,root
+end
+local function relabel(root,id,m,tr)
+ local g=root:FindFirstChildOfClass("BillboardGui") if not g then return end
+ local icons="" for _,t in tr or {} do icons..=EVENTS[t] and EVENTS[t].i or "" end
+ for _,t in tr or {} do if EVENTS[t] and not root:FindFirstChild(t) then local e=Instance.new("ParticleEmitter",root) e.Name=t e.Color=ColorSequence.new(EVENTS[t].c) e.Rate=12 e.LightEmission=1 e.Size=NumberSequence.new(.6,0) e.Speed=NumberRange.new(4,7) e.SpreadAngle=Vector2.new(180,180) e.Lifetime=NumberRange.new(.6,1.2) end end
+ icons=(tr and #tr>0) and table.concat(tr," + ") or ""
+ if LIST[id].lucky then g.TextLabel.Text=LIST[id].n return end
+ g.TextLabel.Text=(icons~="" and icons.."\n" or "")..LIST[id].n.."\n"..(m>1 and MUT[m].n.." · " or "")..RAR[LIST[id].r].."\n$"..fmt(val(id,m,tr)).."/s"
+end
+local function model0(id,m,cf,tr)
+ local mo,root
+ if not TPL[id] then mo,root=proc(id,m,cf)
+ else
+  local d=LIST[id]
+  mo=Instance.new("Model") mo.Name=d.n
+  root=P({Name="Root",Size=V(1,1,1),Transparency=1,CanCollide=false,CFrame=cf},mo) mo.PrimaryPart=root
+  local t=TPL[id]:Clone()
+  if t:IsA("BasePart") then local w=Instance.new("Model") t.Parent=w t=w end
+  local _,size=t:GetBoundingBox()
+  t:ScaleTo(t:GetScale()*(5+d.r*.35)/math.max(size.Y,size.X*.7,size.Z*.7))
+  local box,sz=t:GetBoundingBox()
+  t:PivotTo(cf*CFrame.new(0,sz.Y/2,0)*box:ToObjectSpace(t:GetPivot()))
+  for _,p in t:GetDescendants() do
+   if p:IsA("JointInstance") or p:IsA("Constraint") or p:IsA("WeldConstraint") then p:Destroy() end
+  end
+  for _,p in t:GetDescendants() do
+   if p:IsA("BasePart") then
+    p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.Massless=true
+    local n=p.Name:lower() local leg=(n:find("leg") or n:find("perna") or n:find("foot")) and (root.CFrame:PointToObjectSpace(p.Position).X<0 and -1 or 1) or 0
+    p:SetAttribute("O",root.CFrame:ToObjectSpace(p.CFrame)) p:SetAttribute("L",leg)
+    if m>1 and p.Transparency<1 then
+     if p:IsA("MeshPart") then p.TextureID="" end
+     for _,c in p:GetChildren() do if c:IsA("SurfaceAppearance") then c:Destroy() elseif c:IsA("SpecialMesh") then c.TextureId="" end end
+     p.Color=MUT[m].c or Color3.fromHSV(math.random(),1,1) p.Material=m==5 and Enum.Material.ForceField or m==3 and Enum.Material.Glass or Enum.Material.Neon
+     if m==4 then p:AddTag("Rainbow") end
+    end
+    p.Parent=mo
+   end
+  end
+  t:Destroy()
+  label(root,"",m>1 and (MUT[m].c or C(255,100,255)) or RCOL[d.r],4).Parent.StudsOffset=V(0,8+d.r*.4,0)
+  mo:SetAttribute("Walk",false) mo:AddTag("Rot") mo.Parent=workspace
+ end
+ relabel(root,id,m,tr)
+ return mo,root
+end
+local function model(id,m,cf,tr)
+ local d=LIST[id]
+ if not d.lucky then local mo,root=model0(id,m,cf,tr) mo:SetAttribute("Id",id) return mo,root end
+ local mo=Instance.new("Model") mo.Name=d.n
+ local root=P({Name="Root",Size=V(1,1,1),Transparency=1,CanCollide=false,CFrame=cf},mo) mo.PrimaryPart=root
+ local col=d.admin and C(30,30,35) or RCOL[d.r]==C(30,30,30) and C(60,0,90) or RCOL[d.r]
+ local function bit(size,off,c,mat) local p=P({Size=size,CFrame=cf*off,Color=c,Material=mat or Enum.Material.SmoothPlastic,CanCollide=false},mo) p:SetAttribute("O",off) p:SetAttribute("L",0) return p end
+ local box=bit(V(4.4,4.4,4.4),CFrame.new(0,3,0),col)
+ for _,x in {-2.2,2.2} do for _,z in {-2.2,2.2} do bit(V(.5,4.8,.5),CFrame.new(x,3,z),C(255,215,60),Enum.Material.Neon) end end
+ for _,f in {Enum.NormalId.Front,Enum.NormalId.Back,Enum.NormalId.Left,Enum.NormalId.Right} do local g=Instance.new("SurfaceGui",box) g.Face=f local t=Instance.new("TextLabel",g) t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextScaled=true t.Font=Enum.Font.FredokaOne t.TextColor3=Color3.new(1,1,1) t.TextStrokeTransparency=0 t.Text="?" end
+ label(root,d.n,col,2).Parent.StudsOffset=V(0,8,0)
+ mo:SetAttribute("Walk",false) mo:SetAttribute("Id",id) mo:AddTag("Rot") mo.Parent=workspace
+ return mo,root
+end
+local function prompt(part,action,object,hold,fn)
+ local pp=Instance.new("ProximityPrompt",part) pp.ActionText=action pp.ObjectText=object pp.HoldDuration=hold pp.RequiresLineOfSight=false pp.MaxActivationDistance=11
+ pp.Triggered:Connect(fn) return pp
+end
+
+-- ===== MAPA =====
+local old=workspace:FindFirstChild("Baseplate") if old then old:Destroy() end
+Lighting.ClockTime=14 Lighting.Brightness=2.2 Lighting.OutdoorAmbient=C(140,140,150)
+local atm=Instance.new("Atmosphere",Lighting) atm.Density=.22 atm.Color=C(200,225,255)
+local bloom=Instance.new("BloomEffect",Lighting) bloom.Intensity=.35 bloom.Threshold=1.6
+local SM=Enum.Material.SmoothPlastic
+local function B(size,pos,color,mat,parent) return P({Size=size,Position=pos,Color=color,Material=mat or SM},parent) end
+local function ball(s,pos,color) return P({Shape=Enum.PartType.Ball,Size=V(s,s,s),Position=pos,Color=color,Material=SM}) end
+B(V(320,4,240),V(0,-2,0),C(80,185,75))
+for i=-19,19 do for k=-14,14 do if (i+k)%2==0 then B(V(8,.04,8),V(i*8,.02,k*8),C(92,202,84)) end end end
+B(V(230,.3,30),V(0,.1,0),C(120,125,140))
+B(V(230,.4,16),V(0,.2,0),C(205,50,50))
+for x=-112,112,4 do B(V(2,.1,15),V(x,.42,0),C(225,66,60)) end
+for _,z in {-8.8,8.8} do B(V(230,.9,1.6),V(0,.45,z),C(245,245,245)) B(V(230,.2,.6),V(0,1,z),C(255,200,40),Enum.Material.Neon) end
+for _,x in {-118,118} do
+ for _,z in {-15,15} do B(V(10,28,8),V(x,14,z),C(70,75,95)) B(V(12,2,10),V(x,29,z),C(255,200,40)) end
+ B(V(9,8,24),V(x,26,0),C(50,55,75))
+ local g=B(V(1,22,22),V(x,11,0),C(120,60,255),Enum.Material.ForceField) g.CanCollide=false
+end
+for i=-9,9 do for _,z in {-96,96} do
+ B(V(2.4,9,2.4),V(i*16,4.5,z),C(125,80,48),Enum.Material.Wood)
+ ball(12,V(i*16,12,z),C(52,155,70)) ball(8,V(i*16+3,16,z+2),C(70,180,75)) ball(7,V(i*16-3,15,z-2),C(45,140,65))
+ ball(4,V(i*16+8,1,z-6),C(60,170,70))
+end end
+for x=-150,150,6 do for _,z in {-112,112} do B(V(1,5,1),V(x,2.5,z),C(245,245,245)) end end
+for _,z in {-112,112} do B(V(300,.6,.6),V(0,4,z),C(245,245,245)) end
+for i=-3,3 do for _,z in {-13.5,13.5} do if math.abs(i)%2==1 then
+ B(V(1.6,1,1.6),V(i*26,.5,z),C(45,45,55)) B(V(.6,9,.6),V(i*26,5,z),C(45,45,55)) ball(2.2,V(i*26,10,z),C(255,235,160)).Material=Enum.Material.Neon
+end end end
+for i=1,8 do
+ local side=i<=4 and -1 or 1
+ local x,z=((i-1)%4-1.5)*52,side*50
+ local f=Instance.new("Folder",workspace) f.Name="Base"..i
+ local pl={slots={},locked=0,x=x,z=z,side=side,f=f,skin={}}
+ local function w(size,pos,color,mat) local p=B(size,pos,color or C(150,155,170),mat,f) if not color then table.insert(pl.skin,p) end return p end
+ w(V(42,1,48),V(x,.5,z),C(105,108,122))
+ w(V(42,19,1.5),V(x,10.5,z+side*23.5)) w(V(1.5,19,48),V(x-20.5,10.5,z)) w(V(1.5,19,48),V(x+20.5,10.5,z))
+ w(V(44,1.5,50),V(x,20.7,z)) -- teto
+ w(V(46,1,3),V(x,21.6,z-side*24),C(60,65,85)) w(V(46,1,3),V(x,21.6,z+side*24),C(60,65,85))
+ for k=-1,1 do
+  local lamp=w(V(10,.3,3),V(x,19.8,z+k*13),C(255,250,225),Enum.Material.Neon)
+  local l=Instance.new("PointLight",lamp) l.Range=22 l.Brightness=.8
+  w(V(.3,5,7),V(x-19.6,13,z+k*14),C(160,220,255),Enum.Material.Glass) w(V(.3,5,7),V(x+19.6,13,z+k*14),C(160,220,255),Enum.Material.Glass)
+ end
+ for _,dx in {-20.5,20.5} do w(V(3,21,3),V(x+dx,10.5,z-side*24),C(60,65,85)) w(V(.4,19,.4),V(x+dx,10.5,z-side*25.6),C(255,200,40),Enum.Material.Neon) end
+ w(V(12,.2,46),V(x,1.05,z),C(210,55,45))
+ pl.sign=label(w(V(20,3.6,1),V(x,24,z-side*24),C(235,140,40)),"Base livre") pl.sign.Parent.StudsOffset=V(0,0,0) pl.sign.Parent.Size=UDim2.fromScale(19,3)
+ pl.door=B(V(38,18.5,1),V(x,10.2,z-side*24),C(255,0,0),SM,f) pl.door.Transparency=1 pl.door.CanCollide=false pl.door:AddTag("Door")
+ for k=-9,9 do local bar=B(V(.55,18.5,.55),V(x+k*2,10.2,z-side*24),C(255,25,20),Enum.Material.Neon,pl.door) bar.CanCollide=false bar.Transparency=1 end
+ local lock=w(V(4,.6,4),V(x+17,1.3,z-side*21),C(255,50,50),Enum.Material.Neon)
+ label(lock,"TRANCAR",C(255,130,130),1.3)
+ lock.Touched:Connect(function(h) local p=Players:GetPlayerFromCharacter(h.Parent) if p and pl.owner==p and data[p] and os.clock()>pl.locked+5 then pl.locked=os.clock()+60+data[p].rebirth*5 pl.door:SetAttribute("Locked",true) msg(p,"Base trancada! Você passa, os outros não.") end end)
+ for s=1,10 do
+  local dir=s<=5 and -1 or 1
+  local pos=V(x+dir*14.5,1.3,z+side*(-13+((s-1)%5)*8))
+  local pad=w(V(6,.5,6),pos,C(65,68,88)) w(V(4.8,.15,4.8),pos+V(0,.3,0),C(95,100,125))
+  local cash=w(V(3.4,.5,5),V(x+dir*8.5,1.3,pos.Z),C(60,215,80),Enum.Material.Neon)
+  local slot={pos=pos,dir=dir,pad=pad,money=0,txt=label(cash,"",C(150,255,150),1.2)} slot.txt.Parent.StudsOffset=V(0,1,0)
+  pl.slots[s]=slot
+  cash.Touched:Connect(function(h) local p=Players:GetPlayerFromCharacter(h.Parent) if p and pl.owner==p and data[p] and slot.money>=1 then data[p].money+=math.floor(slot.money) slot.money=0 slot.txt.Text="" end end)
+ end
+ plots[i]=pl
+end
+-- loja
+local counter=B(V(16,3.5,4),V(0,1.75,-20),C(150,95,50),Enum.Material.WoodPlanks)
+B(V(17,.5,5),V(0,3.8,-20),C(210,160,100),Enum.Material.Wood)
+for _,dx in {-8,8} do B(V(.9,11,.9),V(dx,5.5,-20),C(245,245,245)) B(V(.9,11,.9),V(dx,5.5,-24),C(245,245,245)) end
+for k=-4,4 do P({Size=V(2,.6,9),CFrame=CFrame.new(k*2,11.3,-21.5)*CFrame.Angles(.2,0,0),Color=k%2==0 and C(230,50,60) or C(250,250,250),Material=Enum.Material.Fabric}) end
+for k=-2,2 do ball(1.6,V(k*3,5,-20),Color3.fromHSV((k+2)/5,.8,1)) end
+label(counter,"LOJA",C(120,255,130),3.5).Parent.StudsOffset=V(0,12,0)
+prompt(counter,"Comprar","Loja",0,function(p) send(p,"open","Loja") end)
+-- fuse machine (use seu modelo: coloque em ServerStorage com o nome FuseMachine)
+local fpos=V(-52,0,19)
+local custom=SSt:FindFirstChild("FuseMachine")
+local core
+if custom and custom:IsA("Model") then
+ local m=custom:Clone() for _,p in m:GetDescendants() do if p:IsA("BasePart") then p.Anchored=true end end
+ local box,sz=m:GetBoundingBox() m:ScaleTo(m:GetScale()*14/math.max(sz.X,sz.Y,sz.Z))
+ box,sz=m:GetBoundingBox() m:PivotTo(CFrame.new(fpos+V(0,sz.Y/2,0))*box:ToObjectSpace(m:GetPivot())) m.Parent=workspace
+ core=B(V(1,1,1),fpos+V(0,5,-5),C(0,0,0)) core.Transparency=1 core.CanCollide=false
+else
+ B(V(16,1.5,12),fpos+V(0,.75,0),C(55,60,80),Enum.Material.DiamondPlate)
+ B(V(14,11,2),fpos+V(0,7,4),C(70,75,100),Enum.Material.Metal)
+ for _,dx in {-5,5} do
+  P({Shape=Enum.PartType.Cylinder,Size=V(8,4,4),CFrame=CFrame.new(fpos+V(dx,5.5,0))*CFrame.Angles(0,0,math.pi/2),Color=C(150,230,255),Material=Enum.Material.Glass,Transparency=.55})
+  for _,y in {1.8,9.6} do P({Shape=Enum.PartType.Cylinder,Size=V(.8,4.8,4.8),CFrame=CFrame.new(fpos+V(dx,y,0))*CFrame.Angles(0,0,math.pi/2),Color=C(255,200,40),Material=Enum.Material.Metal}) end
+  B(V(.6,.6,4),fpos+V(dx,10.5,2),C(60,60,70))
+ end
+ core=ball(4,fpos+V(0,8,1),C(190,90,255)) core.Material=Enum.Material.Neon
+end
+label(core,"FUSE MACHINE",C(225,180,255),2.6).Parent.StudsOffset=V(0,9,0)
+prompt(core,"Fundir","Fuse Machine",0,function(p) send(p,"open","Fusão") end).MaxActivationDistance=18
+-- roleta hacker
+local center=CFrame.new(52,12,20)
+B(V(14,1.5,8),V(52,.75,22),C(30,40,40),Enum.Material.DiamondPlate)
+for _,dx in {-4,4} do B(V(1.6,12,1.6),V(52+dx,7,22.5),C(40,45,55),Enum.Material.Metal) end
+local hub=P({Shape=Enum.PartType.Cylinder,Size=V(1,19,19),CFrame=center*CFrame.Angles(0,math.pi/2,0),Color=C(12,30,18),Material=Enum.Material.Metal})
+P({Shape=Enum.PartType.Cylinder,Size=V(1.6,3,3),CFrame=center*CFrame.new(0,0,-1.2)*CFrame.Angles(0,math.pi/2,0),Color=C(255,205,50),Material=Enum.Material.Metal})
+for k=0,19 do local a=k/20*math.pi*2 local q=ball(1,V(52+math.cos(a)*9.8,12+math.sin(a)*9.8,19.3),C(0,255,90)) q.Material=Enum.Material.Neon q:AddTag("Blink") end
+local PRIZES={"$50K","ÉPICO","LENDÁRIO","MÍTICO","HACKER","SECRETO","RAINBOW","OG HACKER"}
+local segs={}
+for i,name in PRIZES do
+ local g=P({Size=V(6,4.2,.4),Color=Color3.fromHSV((i-1)/8,.85,.85),CFrame=center*CFrame.Angles(0,0,(i-1)*math.pi/4)*CFrame.new(0,6,-.8),Material=SM})
+ local s=Instance.new("SurfaceGui",g) s.Face=Enum.NormalId.Front s.LightInfluence=0
+ local t=Instance.new("TextLabel",s) t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextScaled=true t.Font=Enum.Font.FredokaOne t.TextColor3=Color3.new(1,1,1) t.TextStrokeTransparency=0 t.Text=name
+ segs[i]=g
+end
+P({Size=V(1.4,3,1),CFrame=CFrame.new(52,22.4,18.4),Color=C(255,255,255),Material=Enum.Material.Neon})
+local hackTimer=label(hub,"",C(0,255,90),4) hackTimer.Parent.StudsOffset=V(0,15,0) hackTimer.Parent.Size=UDim2.fromScale(17,5)
+local spinning=false
+prompt(hub,"Girar","Roleta Hacker",.5,function(p) useWheel(p) end).MaxActivationDistance=20
+local function turn(prize,done)
+ spinning=true
+ local goal=math.pi*2*6-(prize-1)*math.pi/4
+ task.spawn(function()
+  local t0=os.clock()
+  repeat local a=math.min(1,(os.clock()-t0)/5) local th=goal*(1-(1-a)^4)
+   for i,g in segs do g.CFrame=center*CFrame.Angles(0,0,th+(i-1)*math.pi/4)*CFrame.new(0,6,-.8) end task.wait()
+  until a>=1
+  spinning=false done()
+ end)
+end
+
+-- ===== ESTADO =====
+local function plotOf(p) for _,pl in plots do if pl.owner==p then return pl end end end
+local function req(r)
+ local tier=math.min(8,1+math.ceil(r/2)) local t={}
+ local pool=byR[tier] or byR[1]
+ for k=1,math.min(1+math.floor(r/2),4) do t[k]=pool[(r+k-2)%#pool+1] end
+ return 1e5*4^(r-1),t
+end
+local function state(p)
+ local d=data[p] if not d then return end
+ send(p,"state",{money=d.money,tut=not d.tutorial,need=(function() local _,t=req(d.rebirth+1) local o={} for k,id in t do local has=false for _,v in d.slots do if v[1]==id then has=true end end o[k]={n=LIST[id].n,has=has} end return o end)(),owner=p.Name:lower()=="theusrps",spins=d.spins,events=(function() local t={} for n,e in active do t[n]={left=e-os.time(),i=EVENTS[n].i,c=EVENTS[n].c} end return t end)(),rebirth=d.rebirth,index=d.index,skins=d.skins,skin=d.skin,admin=isAdmin(p),cost=req(d.rebirth+1),passes=d.passes,list=LIST,rar=RAR,base=BASE})
+end
+local removeSlot
+local walkers={}
+local function walk(mo,pts,done) mo:SetAttribute("Walk",true) table.insert(walkers,{mo=mo,pts=pts,k=1,done=done}) end
+local function home(pl,slot) return CFrame.lookAt(slot.pos,slot.pos-V(slot.dir,0,0)) end
+local function incoming(p) local n=0 for _,w in walkers do if w.who==p then n+=1 end end return n end
+local function place(p,id,m,tr,from)
+ local pl,d=plotOf(p),data[p]
+ if not pl then return false end
+ for s,slot in pl.slots do
+  if not d.slots[tostring(s)] then
+   d.slots[tostring(s)]={id,m,tr or {}} local mo,root=model(id,m,from and CFrame.new(from) or home(pl,slot),tr) slot.mo=mo
+   if from then walk(mo,{V(pl.x,1.2,from.Z),V(pl.x,1.2,slot.pos.Z),slot.pos},function() mo:PivotTo(home(pl,slot)) mo:SetAttribute("Walk",false) end) end
+   mo:SetAttribute("Owner",p.UserId)
+   prompt(root,LIST[id].lucky and "Abrir / Roubar" or "Vender / Roubar",LIST[id].n,1.2,function(who)
+    if who==p then
+     if slot.mo~=mo or slot.stolen then return end
+     if LIST[id].lucky then
+      local nid=pick(LIST[id].lucky) local nm=LIST[id].admin and (math.random()<.5 and 4 or 3) or 1
+      local at=slot.pos removeSlot(p,s) place(p,nid,nm) send(nil,"fall",at,"Lucky",C(255,210,60)) msg(p,"Saiu: "..LIST[nid].n.."!") return state(p) end
+     d.money+=math.floor(LIST[id].p*MUT[m].x*.5) removeSlot(p,s) state(p)
+    else
+     if carry[who] or slot.stolen or slot.mo~=mo then return end
+     if os.clock()<pl.locked then return msg(who,"Essa base está trancada!") end
+     local ch=who.Character if not plotOf(who) or not ch or not ch:FindFirstChild("Head") then return end
+     slot.stolen=true carry[who]={victim=p,s=s,mo=mo,id=id,m=m,tr=d.slots[tostring(s)][3]}
+     ch.Humanoid.WalkSpeed=12 msg(p,who.Name.." está roubando seu "..LIST[id].n.."!") msg(who,"Corra para a sua base!")
+    end
+   end)
+   d.index[m.."_"..id]=true
+   for k,mu in MUT do
+    if k>1 then local all=true for n=1,BASE do if not LIST[n].f and not d.index[k.."_"..n] then all=false break end end
+     if all and not d.skins[mu.n] then d.skins[mu.n]=true msg(p,"Index "..mu.n.." completo! Skin de base liberada.") end end
+   end
+   return true
+  end
+ end
+ msg(p,"Sua base está cheia!") return false
+end
+function removeSlot(p,s)
+ local pl=plotOf(p) local slot=pl.slots[s]
+ if slot.mo then slot.mo:Destroy() end
+ slot.mo=nil slot.stolen=nil slot.money=0 slot.txt.Text="" data[p].slots[tostring(s)]=nil
+end
+local function drop(who)
+ local c=carry[who] if not c then return end carry[who]=nil
+ local pl=plotOf(c.victim)
+ if pl and pl.slots[c.s].mo==c.mo then local slot,mo=pl.slots[c.s],c.mo local at=mo:GetPivot().Position
+  walk(mo,{V(at.X,1.2,at.Z),V(pl.x,1.2,pl.z-pl.side*27),V(pl.x,1.2,slot.pos.Z),slot.pos},function() slot.stolen=nil mo:PivotTo(home(pl,slot)) mo:SetAttribute("Walk",false) end) end
+ if who.Character and who.Character:FindFirstChild("Humanoid") then who.Character.Humanoid.WalkSpeed=16 end
+end
+
+-- ===== ITENS =====
+local ITEMS={Mola={cost=5000},Medusa={cost=50000}}
+local function weld(a,b,c0) local w=Instance.new("Weld") w.Part0=a w.Part1=b w.C0=c0 or CFrame.new() w.Parent=b return w end
+local function loose(size,color,mat,parent) local p=Instance.new("Part") p.Size=size p.Color=color p.Material=mat or SM p.CanCollide=false p.CanQuery=false p.Massless=true p.Parent=parent return p end
+local function give(p,name)
+ if p.Backpack:FindFirstChild(name) then return end
+ local t=Instance.new("Tool") t.Name=name t.CanBeDropped=false
+ local h
+ if name=="Tapete" then t.RequiresHandle=false
+ elseif name=="Bastao" then
+  h=loose(V(.35,1.4,.35),C(35,30,30),Enum.Material.Fabric,t) h.Name="Handle"
+  local function bit(len,d,y,col,mat) local q=loose(V(len,d,d),col,mat,t) q.Shape=Enum.PartType.Cylinder weld(h,q,CFrame.new(0,y,0)*CFrame.Angles(0,0,math.pi/2)) return q end
+  local wood=C(196,145,85)
+  bit(.2,.6,-.75,wood,Enum.Material.Wood) bit(.9,.42,1.1,wood,Enum.Material.Wood) bit(.9,.56,1.9,wood,Enum.Material.Wood) local barrel=bit(1.9,.72,3.2,wood,Enum.Material.Wood) bit(.15,.6,4.2,wood,Enum.Material.Wood)
+  t.Grip=CFrame.new(0,-.4,0)
+ else h=loose(V(1.4,1.4,1.4),name=="Medusa" and C(90,220,120) or C(230,90,60),Enum.Material.Neon,t) h.Name="Handle" end
+ local carpet
+ if name=="Tapete" then
+  t.Equipped:Connect(function()
+   local r=p.Character and p.Character:FindFirstChild("HumanoidRootPart") if not r then return end
+   carpet=Instance.new("Model")
+   for i=1,9 do
+    local q=loose(V(6.4,.22,.9),C(110,25,140),Enum.Material.Fabric,carpet)
+    local w=weld(r,q,CFrame.new(0,-3.3,(i-5)*.86)) w:SetAttribute("I",i) w:AddTag("Carpet")
+    local function deco(sz,cf,col) weld(q,loose(sz,col,Enum.Material.SmoothPlastic,carpet),cf) end
+    local gold=C(245,190,50)
+    for _,x in {-2.95,2.95} do deco(V(.5,.26,.9),CFrame.new(x,0,0),gold) deco(V(.18,.28,.9),CFrame.new(x*.82,0,0),C(30,160,170)) end
+    local half=({0,0,.5,1.1,1.6,1.1,.5,0,0})[i]
+    if half>0 then deco(V(half*2,.27,.9),CFrame.new(),gold) deco(V(half,.29,.6),CFrame.new(),C(200,40,80)) end
+    if i==1 or i==9 then local dz=i==1 and -.6 or .6 deco(V(6.4,.26,.3),CFrame.new(0,0,dz*.55),gold)
+     for x=-3,3,.6 do deco(V(.14,.1,.7),CFrame.new(x,0,dz*1.2),C(255,230,150)) end end
+   end
+   carpet.Parent=p.Character
+  end)
+  t.Unequipped:Connect(function() if carpet then carpet:Destroy() carpet=nil end end)
+ end
+ local ready=0
+ t.Activated:Connect(function()
+  local ch=p.Character
+  local me=ch and ch:FindFirstChild("HumanoidRootPart")
+  if not me or os.clock()<ready or name=="Tapete" then return end
+  if name=="Mola" then ready=os.clock()+20 local hu=ch.Humanoid hu.WalkSpeed=carry[p] and 18 or 32 task.delay(6,function() hu.WalkSpeed=16 end) return end
+  ready=os.clock()+(name=="Medusa" and 30 or .8)
+  if name=="Bastao" then
+   task.spawn(function() local g=CFrame.new(0,-.4,0) for k=1,10 do t.Grip=g*CFrame.Angles(-math.sin(k/10*math.pi)*2,0,0) task.wait(.025) end t.Grip=g end)
+  end
+  for _,o in Players:GetPlayers() do
+   local r=o~=p and o.Character and o.Character:FindFirstChild("HumanoidRootPart")
+   if r and (r.Position-me.Position).Magnitude<(name=="Medusa" and 25 or 9) then
+    drop(o)
+    if name=="Medusa" then r.Anchored=true task.delay(3,function() r.Anchored=false end) msg(o,"Você foi petrificado!")
+    else
+     local v=(r.Position-me.Position).Unit*65+V(0,40,0)
+     send(o,"knock",v)
+     local sp=Instance.new("Sparkles",r) sp.SparkleColor=C(0,230,255) Debris:AddItem(sp,.5)
+    end
+   end
+  end
+ end)
+ t.Parent=p.Backpack
+end
+
+-- ===== JOGADORES =====
+local function paint(pl,skin)
+ pl.cur=skin
+ local col={Normal=C(150,155,170),Ouro=C(255,210,30),Diamante=C(40,230,255),Rainbow=C(255,0,0),Hacker=C(8,20,10)}
+ for _,p in pl.skin do p.Color=col[skin] p.Material=skin=="Normal" and Enum.Material.Concrete or skin=="Hacker" and Enum.Material.DiamondPlate or Enum.Material.Glass
+  for _,c in p:GetChildren() do if c.Name=="fx" then c:Destroy() end end
+  if skin=="Hacker" then
+   local b=Instance.new("SelectionBox",p) b.Name="fx" b.Adornee=p b.Color3=C(0,255,80) b.LineThickness=.12
+   local e=Instance.new("ParticleEmitter",p) e.Name="fx" e.Texture="" e.Color=ColorSequence.new(C(0,255,80)) e.LightEmission=1 e.Rate=6 e.Speed=NumberRange.new(2,5) e.Size=NumberSequence.new(.4)
+   for _,face in {Enum.NormalId.Front,Enum.NormalId.Back,Enum.NormalId.Left,Enum.NormalId.Right} do
+    local g=Instance.new("SurfaceGui",p) g.Name="fx" g.Face=face g.LightInfluence=0
+    local t=Instance.new("TextLabel",g) t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextColor3=C(0,255,80) t.Font=Enum.Font.Code t.TextSize=28 t.TextWrapped=true t.Text=string.rep("01101 ACESSO 10010 ",30) t:AddTag("Matrix")
+   end
+  end
+ end
+end
+Players.PlayerAdded:Connect(function(p)
+ local ok,saved=true,nil
+ if DB then ok,saved=pcall(DB.GetAsync,DB,p.UserId) end
+ local d={money=500,spins=0,rebirth=0,slots={},index={},skins={Normal=true},skin="Normal",passes={},items={},used={}}
+ if ok and saved then for k,v in saved do d[k]=v end end
+ d.canSave=ok and DB~=nil data[p]=d
+ for n,id in PASSES do if id>0 then local o,has=pcall(MPS.UserOwnsGamePassAsync,MPS,p.UserId,id) if o and has then d.passes[n]=true end end end
+ local pl for _,x in plots do if not x.owner then pl=x break end end
+ p.CharacterAdded:Connect(function(ch)
+  ch.Archivable=true task.wait(.3)
+  if pl then ch:PivotTo(CFrame.new(pl.x,5,pl.z-pl.side*15)) end
+  if not p.Backpack then p:WaitForChild("Backpack") end
+  give(p,"Bastao") give(p,"Tapete") for n in d.items do if ITEMS[n] then give(p,n) end end
+  ch:WaitForChild("Humanoid").Died:Connect(function() drop(p) task.wait(3) if p.Parent then p:LoadCharacter() end end)
+ end)
+ if pl then
+  pl.owner=p pl.door:SetAttribute("Owner",p.UserId) pl.sign.Text="Base de "..p.Name paint(pl,d.skin)
+  local old=d.slots d.slots={} for _,v in old do if LIST[v[1]] then place(p,v[1],v[2],v[3]) end end
+ else msg(p,"Servidor cheio de bases.") end
+ p:LoadCharacter() state(p)
+end)
+local function save(p) local d=data[p] if d and d.canSave then pcall(DB.SetAsync,DB,p.UserId,d) end end
+Players.CharacterAutoLoads=false
+Players.PlayerAdded:Connect(function(p) p.CharacterRemoving:Connect(function() drop(p) end) end)
+Players.PlayerRemoving:Connect(function(p)
+ drop(p) for w,c in carry do if c.victim==p then drop(w) end end
+ save(p)
+ local pl=plotOf(p) if pl then for _,s in pl.slots do if s.mo then s.mo:Destroy() end s.mo=nil s.stolen=nil s.money=0 s.txt.Text="" end pl.owner=nil pl.locked=0 pl.door:SetAttribute("Locked",false) pl.sign.Text="Base livre" paint(pl,"Normal") end
+ data[p]=nil
+end)
+game:BindToClose(function() for _,p in Players:GetPlayers() do save(p) end end)
+
+-- ===== ESTEIRA =====
+local belt={}
+local function roll(luck)
+ local tot,w=0,{} for r,v in WEIGHT do w[r]=v*(r>3 and luck or 1) tot+=w[r] end
+ local x=math.random()*tot local r=1 while x>w[r] and r<8 do x-=w[r] r+=1 end
+ return pick(r)
+end
+local function mutation()
+ local x=math.random()*100
+ for _,c in {{5,ev.hack or 0},{4,MUT[4].w+(ev.rain or 0)},{3,MUT[3].w+(ev.dia or 0)},{2,MUT[2].w+(ev.gold or 0)}} do if x<c[2] then return c[1] end x-=c[2] end
+ return 1
+end
+local function spawnBelt(id,m)
+ local mo,root=model(id,m,CFrame.lookAt(V(-106,.4,0),V(0,.4,0))) mo:SetAttribute("Walk",true)
+ local item={mo=mo,id=id,m=m,tr={},price=LIST[id].p*MUT[m].x}
+ table.insert(belt,item)
+ local pp
+ pp=prompt(root,"Comprar $"..fmt(item.price),LIST[id].n,.3,function(p)
+  local d=data[p] local pl=plotOf(p)
+  if not d or not pl or item.gone or item.owner==p then return end
+  local cost=item.price
+  if type(d.money)~="number" or d.money<cost then return msg(p,"Dinheiro insuficiente: precisa de $"..fmt(cost)) end
+  local n=0 for _ in d.slots do n+=1 end for _,it in belt do if it.owner==p and not it.gone then n+=1 end end
+  if n>=10 then return msg(p,"Sua base está cheia!") end
+  d.money-=cost item.price=cost*2 item.owner=p item.k=1
+  item.pts={V(pl.x,.4,0),V(pl.x,1.2,pl.z-pl.side*26)}
+  mo:SetAttribute("Buyer",p.DisplayName) pp.ActionText="Comprar $"..fmt(item.price)
+  if LIST[id].n:lower():find("noobini") or id==1 then d.tutorial=true end
+  state(p)
+ end)
+end
+
+-- ===== EVENTOS / ADMIN =====
+local function recompute()
+ ev={}
+ for n in active do for k,v in EVENTS[n] do if k~="i" and k~="c" and k~="x" then ev[k]=v end end end
+ workspace.Gravity=ev.grav and 60 or 196.2
+ Lighting.ClockTime=ev.night and 0 or 14
+ atm.Color=ev.hack and C(0,255,80) or C(200,225,255)
+end
+local function startEvent(name,dur)
+ local new=not active[name]
+ active[name]=os.time()+dur recompute() send(nil,"event",name)
+ if name=="Hacker" and new then for p,d in data do d.spins+=1 msg(p,"Você ganhou 1 giro na Roleta Hacker!") end end
+end
+function useWheel(p)
+ local d=data[p] if not d or spinning then return end
+ if d.spins<1 then return msg(p,"Sem giros. Você ganha 1 quando o evento Hacker começa.") end
+ d.spins-=1
+ local weights={34,26,16,11,7,4,1.5,.5} local x,i=math.random()*100,1 while x>weights[i] and i<8 do x-=weights[i] i+=1 end
+ msg(p,"Girando...")
+ turn(i,function()
+  if not data[p] then return end
+  local r=({0,3,4,5,4,7,6,8})[i] -- raridade do prêmio
+  if i==1 then d.money+=50000 msg(p,"Ganhou $50K!")
+  else
+   local id,m=pick(r),(i==5 and 5 or i==7 and 4 or i==8 and 5 or 1)
+   if not place(p,id,m) then d.money+=LIST[id].p end
+   send(nil,"announce",p.UserId,p.Name,"ganhou "..LIST[id].n.." "..MUT[m].n.." na Roleta Hacker!")
+  end
+  state(p)
+ end)
+end
+local votes
+local localCodes={BEMVINDO={kind="dinheiro",value="5000"}}
+local function reward(p,c)
+ local d,k,v=data[p],c.kind,tostring(c.value)
+ if k=="dinheiro" and tonumber(v) then d.money+=tonumber(v) return true end
+ if k=="giro" then d.spins+=tonumber(v) or 1 return true end
+ if k=="pass" then for n in PASSES do if n:lower()==v:lower() then d.passes[n]=true return true end end end
+ if k=="skin" then for _,m in MUT do if m.n:lower()==v:lower() then d.skins[m.n]=true return true end end end
+ if k=="rot" then
+  local id=tonumber(v)
+  if not id then for i,r in LIST do if r.n:lower():gsub("%s","")==v:lower():gsub("%s","") then id=i end end end
+  if id and LIST[id] and not LIST[id].admin then return place(p,id,1) end
+ end
+ return false
+end
+local busy={}
+local function clean(t) return (tostring(t or ""):upper():gsub("%s",""):sub(1,30)) end
+remote.OnServerEvent:Connect(function(p,a,x,y)
+ local d=data[p] if not d or busy[p] then return end
+ busy[p]=true task.delay(.1,function() busy[p]=nil end)
+ if a=="buy" and ITEMS[x] then
+  if d.items[x] then msg(p,"Você já tem esse item.") elseif d.money>=ITEMS[x].cost then d.money-=ITEMS[x].cost d.items[x]=true give(p,x) msg(p,"Item comprado!") else msg(p,"Dinheiro insuficiente.") end
+ elseif a=="pass" and PASSES[x] and x~="Tapete" then if PASSES[x]>0 then MPS:PromptGamePassPurchase(p,PASSES[x]) else msg(p,"Configure o ID deste Game Pass no script.") end
+ elseif a=="product" and x=="Dinheiro" then if PRODUCTS[x]>0 then MPS:PromptProductPurchase(p,PRODUCTS[x]) else msg(p,"Configure o ID deste produto no script.") end
+ elseif a=="rebirth" then
+  local c,need=req(d.rebirth+1)
+  local used={} local ok=true
+  for _,id in need do local found for k,v in d.slots do if v[1]==id and not used[k] then found=k break end end if found then used[found]=true else ok=false end end
+  if d.money>=c and ok and not carry[p] then d.rebirth+=1 d.money=500 for w,cr in carry do if cr.victim==p then drop(w) end end for s=1,10 do if d.slots[tostring(s)] then removeSlot(p,s) end end msg(p,"Rebirth "..d.rebirth.."!") else msg(p,"Faltam dinheiro ou brainrots para o rebirth.") end
+ elseif a=="skin" and d.skins[x] then d.skin=x local pl=plotOf(p) if pl then paint(pl,x) end
+ elseif a=="fuse" then
+  local pl=plotOf(p) if not pl or #FUS==0 then return end
+  local t={} for k,v in d.slots do local s=tonumber(k) if not pl.slots[s].stolen then table.insert(t,{s,val(v[1],v[2]),LIST[v[1]].p,v[2]}) end end
+  if #t<3 then return msg(p,"Precisa de 3 brainrots.") end
+  table.sort(t,function(m,n) return m[2]<n[2] end)
+  local total=t[1][3]+t[2][3]+t[3][3] local tier=total>3e7 and 4 or total>5e5 and 3 or total>1e4 and 2 or 1
+  local id=FUS[math.min(tier,#FUS)]
+  local m=(t[1][4]==t[2][4] and t[2][4]==t[3][4]) and t[1][4] or 1
+  for i=1,3 do removeSlot(p,t[i][1]) end place(p,id,m) msg(p,"Fusão: "..LIST[id].n.."!")
+ elseif a=="redeem" then
+  local code=clean(x)
+  local c=localCodes[code]
+  if not c and CODES then local ok,v=pcall(CODES.GetAsync,CODES,code) if ok then c=v else warn("Códigos:",v) end end
+  if not c then msg(p,"Esse código não existe.")
+  elseif d.used[code] then msg(p,"Você já usou esse código.")
+  elseif reward(p,c) then d.used[code]=true msg(p,"Código resgatado!")
+  else msg(p,"Não deu para entregar (base cheia ou valor errado).") end
+ elseif a=="vote" and votes and (x=="Sim" or x=="Não") then votes.who[p.UserId]=x
+ elseif a=="admin" and isAdmin(p) then
+  local text=type(y)=="string" and y:sub(1,120) or ""
+  local function filtered() local ok,r=pcall(function() return TextService:FilterStringAsync(text,p.UserId):GetNonChatStringForBroadcastAsync() end) return ok and r or "..." end
+  if x=="Anunciar" and text~="" then send(nil,"announce",p.UserId,p.Name,filtered())
+  elseif x=="Timer" then send(nil,"timer",math.clamp(tonumber(text) or 60,5,3600))
+  elseif x=="Votação" and not votes then
+   votes={who={}} send(nil,"vote",filtered())
+   task.delay(20,function() local s,n=0,0 for _,v in votes.who do if v=="Sim" then s+=1 else n+=1 end end votes=nil send(nil,"announce",p.UserId,p.Name,"Resultado: Sim "..s.." x "..n.." Não") end)
+  elseif x=="Evento" and EVENTS[text] then startEvent(text,180)
+  elseif x=="Lucky" then local k=tonumber(text) if k and LUCKY[k] then if k==4 and p.Name:lower()~="theusrps" then msg(p,"Só o THEUSrps pode criar a Lucky Block de Admin.") else spawnBelt(LUCKY[k],1) end end
+  elseif x=="Parar" then active={} recompute()
+  elseif x=="Brainrot" then local id,m=text:match("(%d+)%s*(%d*)") id=tonumber(id) m=tonumber(m) or 1 if id and LIST[id] and not LIST[id].admin and MUT[m] then spawnBelt(id,m) msg(p,"Criado na esteira.") end
+  elseif x=="Dinheiro" then d.money+=math.clamp(tonumber(text) or 0,0,1e12)
+  elseif x=="Código" then
+   local name,kind,value=text:match("^([^|]*)|([^|]*)|(.*)$")
+   name=clean(name)
+   if name~="" and value~="" then
+    local c={kind=kind,value=value} localCodes[name]=c
+    local ok=CODES and pcall(CODES.SetAsync,CODES,name,c)
+    msg(p,"Código "..name.." criado"..(ok and "." or " (só neste servidor: ative o API Services)."))
+   else msg(p,"Preencha o nome e o valor.") end
+  elseif x=="Snap" and not d.snapping then
+   d.snapping=true send(nil,"snap",p.UserId,p.Name)
+   task.delay(6,function()
+    for _,it in belt do it.gone=true if it.mo.Parent then it.mo:Destroy() end end
+    for n in EVENTS do if n~="Hacker" then startEvent(n,120) end end
+    d.snapping=nil
+   end)
+  end
+ end
+ state(p)
+end)
+MPS.ProcessReceipt=function(info)
+ local p=Players:GetPlayerByUserId(info.PlayerId) if not p or not data[p] then return Enum.ProductPurchaseDecision.NotProcessedYet end
+ if info.ProductId==PRODUCTS.Dinheiro then data[p].money+=100000 end
+ save(p) state(p) return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+MPS.PromptGamePassPurchaseFinished:Connect(function(p,id,ok) if ok and data[p] then for n,v in PASSES do if v==id then data[p].passes[n]=true if n=="Tapete" then give(p,n) end end end state(p) end end)
+
+-- ===== MÁQUINAS =====
+local fuse=P({Size=V(10,10,10),Position=V(-135,5,30),Color=C(90,60,160),Material=Enum.Material.Metal})
+label(fuse,"FUSE MACHINE",C(200,150,255),3).Parent.StudsOffset=V(0,8,0)
+prompt(fuse,"Abrir","Fusão",0,function(p) send(p,"open","Fusão") end)
+local wheel=P({Shape=Enum.PartType.Cylinder,Size=V(2,16,16),Position=V(135,10,30),Color=C(255,80,160),Material=Enum.Material.Neon})
+label(wheel,"ROLETA",C(255,255,120),3).Parent.StudsOffset=V(0,11,0)
+prompt(wheel,"Abrir","Roleta",0,function(p) send(p,"open","Roleta") end).MaxActivationDistance=20
+
+-- ===== LOOPS =====
+local hackerHour=-1
+task.spawn(function() while true do spawnBelt(roll(ev.luck or 1),mutation()) task.wait(2.5/(ev.fast or 1)) end end)
+-- traits: caem nos brainrots durante os eventos
+task.spawn(function() while true do task.wait(2)
+ for name in active do
+  if name=="Hacker" then continue end
+  local list={}
+  for _,it in belt do if not it.gone and it.mo.Parent and not table.find(it.tr,name) then table.insert(list,{it.tr,it.mo,it.id,it.m}) end end
+  for p,d in data do local pl=plotOf(p) if pl then for k,v in d.slots do local s=pl.slots[tonumber(k)] v[3]=v[3] or {} if s.mo and not table.find(v[3],name) then table.insert(list,{v[3],s.mo,v[1],v[2]}) end end end end
+  if #list>0 then
+   local c=list[math.random(#list)]
+   if #c[1]<4 and c[2].PrimaryPart then table.insert(c[1],name) send(nil,"fall",c[2].PrimaryPart.Position,EVENTS[name].i,EVENTS[name].c) relabel(c[2].PrimaryPart,c[3],c[4],c[1]) end
+  end
+ end
+end end)
+task.spawn(function() local n=0 while true do task.wait(1) n+=1
+ local now=os.time() local changed=false
+ for name,e in active do if now>=e then active[name]=nil changed=true
+  if name=="Hacker" then for _,it in belt do if it.m==5 and not it.owner then it.gone=true it.mo:Destroy() end end end end end
+ local left=3600-now%3600
+ hackTimer.Text=active.Hacker and "EVENTO HACKER AO VIVO!" or string.format("Evento hacker começa em:\n%02d:%02d",left//60,left%60)
+ for _,p in Players:GetPlayers() do local d=data[p] if d and not d.tutorial then local has=false for _,it in belt do if it.id==1 and not it.owner and not it.gone then has=true end end if not has then spawnBelt(1,1) end break end end
+ if n%45==0 then spawnBelt(LUCKY[math.random()<.7 and 1 or math.random()<.8 and 2 or 3],1) end
+ if changed then recompute() end
+ if now%3600<300 and hackerHour~=now//3600 then hackerHour=now//3600 startEvent("Hacker",300-now%3600) end
+ for _,pl in plots do
+  local p=pl.owner local d=p and data[p]
+  pl.door:SetAttribute("Locked",pl.locked>os.clock())
+  if d then
+   for k,v in d.slots do local s=pl.slots[tonumber(k)]
+    if not s.stolen then s.money+=val(v[1],v[2],v[3])*(1+d.rebirth*.5)*(d.passes.Dinheiro2x and 2 or 1)*(d.passes.VIP and 1.5 or 1)*(ev.money or 1) s.txt.Text="Coletar\n$"..fmt(s.money) end end
+   state(p)
+  end
+ end
+ if n%60==0 then for _,p in Players:GetPlayers() do save(p) end end
+end end)
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+ local function step(mo,goal,speed)
+  local at=mo:GetPivot().Position local d=goal-at
+  if d.Magnitude<=speed*dt then mo:PivotTo(CFrame.new(goal)) return true end
+  mo:PivotTo(CFrame.lookAt(at+d.Unit*speed*dt,at+d.Unit*speed*dt+V(d.X,0,d.Z+.001))) return false
+ end
+ for i=#belt,1,-1 do local it=belt[i]
+  if it.gone or not it.mo.Parent then table.remove(belt,i)
+  elseif it.owner then
+   local p=it.owner
+   if not data[p] or not plotOf(p) then it.owner=nil it.mo:PivotTo(CFrame.lookAt(V(it.mo:GetPivot().X,.4,0),V(200,.4,0)))
+   elseif step(it.mo,it.pts[it.k],11) then
+    it.k+=1
+    if it.k>#it.pts then local at=it.mo:GetPivot().Position it.gone=true it.mo:Destroy() table.remove(belt,i)
+     if not place(p,it.id,it.m,it.tr,at) then data[p].money+=it.price/2 end end
+   end
+  elseif step(it.mo,V(110,.4,0),7*(ev.fast or 1)) then it.mo:Destroy() table.remove(belt,i) end
+ end
+ for i=#walkers,1,-1 do local w=walkers[i]
+  if not w.mo.Parent or carry[w.mo] then table.remove(walkers,i)
+  elseif step(w.mo,w.pts[w.k],14) then w.k+=1 if w.k>#w.pts then table.remove(walkers,i) w.done() end end
+ end
+ for who,c in carry do
+  local ch,pl=who.Character,plotOf(who)
+  local r=ch and ch:FindFirstChild("HumanoidRootPart")
+  if not r or not pl or not c.mo.Parent then drop(who)
+  else
+   c.mo:PivotTo(r.CFrame*CFrame.new(0,3,0))
+   if math.abs(r.Position.X-pl.x)<19 and math.abs(r.Position.Z-pl.z)<20 then
+    local free=false for s=1,10 do if not data[who].slots[tostring(s)] then free=true end end
+    carry[who]=nil ch.Humanoid.WalkSpeed=16
+    if free then removeSlot(c.victim,c.s) place(who,c.id,c.m,c.tr) msg(who,"Roubo concluído!") state(who) state(c.victim)
+    else carry[who]=c drop(who) msg(who,"Sua base está cheia!") end
+   end
+  end
+ end
+ for _,pl in plots do if pl.cur=="Rainbow" then local col=Color3.fromHSV(os.clock()/5%1,.8,1) for _,p in pl.skin do p.Color=col end end end
+end)
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript"><Properties><string name="Name">Cliente</string><ProtectedString name="Source"><![CDATA[local Players,RS,Run,TS,CS,Lighting=game:GetService("Players"),game:GetService("ReplicatedStorage"),game:GetService("RunService"),game:GetService("TweenService"),game:GetService("CollectionService"),game:GetService("Lighting")
+local me=Players.LocalPlayer
+local R=RS:WaitForChild("R")
+local gui=Instance.new("ScreenGui") gui.ResetOnSpawn=false gui.IgnoreGuiInset=false gui.Parent=me:WaitForChild("PlayerGui")
+local S,tab
+local function C(r,g,b) return Color3.fromRGB(r,g,b) end
+local function new(class,props,parent)
+ local o=Instance.new(class) for k,v in props do o[k]=v end o.Parent=parent
+ if class=="TextButton" or class=="Frame" or class=="TextBox" then Instance.new("UICorner",o) end
+ return o
+end
+local function text(class,t,size,pos,parent,color)
+ return new(class,{Text=t,Size=size,Position=pos or UDim2.new(),BackgroundColor3=color or C(40,35,80),TextColor3=Color3.new(1,1,1),Font=Enum.Font.FredokaOne,TextScaled=true,TextStrokeTransparency=.5,BorderSizePixel=0},parent)
+end
+local function fmt(n) local s={"","K","M","B","T"} local i=1 while n>=1000 and i<5 do n/=1000 i+=1 end return (i==1 and tostring(math.floor(n)) or string.format("%.1f",n))..s[i] end
+local function corner(o,r) local c=o:FindFirstChildOfClass("UICorner") or Instance.new("UICorner",o) c.CornerRadius=UDim.new(0,r or 12) end
+local function stroke(o,col,th) local s=Instance.new("UIStroke",o) s.Color=col or C(15,15,25) s.Thickness=th or 3 s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border return s end
+local function grad(o,a,b) local g=Instance.new("UIGradient",o) g.Rotation=90 g.Color=ColorSequence.new(a or Color3.new(1,1,1),b or C(150,150,165)) end
+local function tween(o,t,p,st) TS:Create(o,TweenInfo.new(t,st or Enum.EasingStyle.Quad),p):Play() end
+local function button(t,size,pos,parent,color)
+ local b=text("TextButton",t,size,pos,parent,color) b.AutoButtonColor=true corner(b) stroke(b) grad(b)
+ local sc=Instance.new("UIScale",b)
+ b.MouseEnter:Connect(function() tween(sc,.12,{Scale=1.07}) end)
+ b.MouseLeave:Connect(function() tween(sc,.12,{Scale=1}) end)
+ b.MouseButton1Down:Connect(function() tween(sc,.06,{Scale=.9}) end)
+ b.MouseButton1Up:Connect(function() tween(sc,.25,{Scale=1},Enum.EasingStyle.Back) end)
+ return b
+end
+local ICONS={
+ Index={{.2,.12,.6,.76,0,.1,"w"},{.28,.12,.06,.76,0,0,"d"},{.45,.28,.26,.08,0,.5,"d"},{.45,.46,.26,.08,0,.5,"d"}},
+ Rebirth={{.18,.18,.64,.64,0,1,"ring"},{.62,.08,.26,.26,45,0,"w"},{.12,.66,.26,.26,45,0,"w"}},
+ Robux={{.22,.22,.56,.56,45,.15,"w"},{.38,.38,.24,.24,45,.1,"d"}},
+ Skins={{.15,.15,.7,.7,0,1,"w"},{.28,.28,.16,.16,0,1,"r"},{.55,.26,.16,.16,0,1,"b"},{.5,.55,.18,.18,0,1,"g"}},
+ ["Códigos"]={{.18,.42,.64,.45,0,.1,"w"},{.12,.28,.76,.18,0,.2,"w"},{.45,.28,.1,.59,0,0,"r"},{.3,.12,.2,.16,30,.6,"r"},{.5,.12,.2,.16,-30,.6,"r"}},
+ Admin={{.44,.32,.14,.62,-45,.3,"w"},{.34,.14,.56,.24,45,.15,"w"}},
+ Hacker={{.12,.2,.76,.54,0,.1,"d"},{.22,.32,.3,.07,0,0,"g"},{.22,.48,.5,.07,0,0,"g"},{.3,.76,.4,.1,0,.2,"w"}},
+ ["Chuva de Ouro"]={{.2,.2,.6,.3,0,1,"w"},{.25,.55,.12,.24,15,1,"y"},{.46,.6,.12,.24,15,1,"y"},{.66,.55,.12,.24,15,1,"y"}},
+ ["Tempestade de Diamante"]={{.25,.25,.5,.5,45,.1,"b"},{.38,.38,.24,.24,45,.1,"w"}},
+ ["Festa Arco-Íris"]={{.1,.2,.8,.16,0,1,"r"},{.16,.4,.68,.16,0,1,"y"},{.24,.6,.52,.16,0,1,"g"}},
+ ["Noite das Estrelas"]={{.3,.3,.4,.4,0,0,"y"},{.3,.3,.4,.4,45,0,"y"}},
+ ["Gravidade Lunar"]={{.2,.2,.6,.6,0,1,"w"},{.35,.32,.16,.16,0,1,"d"},{.55,.55,.12,.12,0,1,"d"}},
+ Turbo={{.42,.08,.22,.5,30,0,"y"},{.36,.42,.22,.5,30,0,"y"}},
+ ["Disco Maluco"]={{.18,.18,.64,.64,0,1,"w"},{.18,.46,.64,.08,0,0,"d"},{.46,.18,.08,.64,0,0,"d"}},
+ ["Dinheiro em Dobro"]={{.12,.28,.76,.46,-12,.15,"g"},{.38,.38,.24,.24,0,1,"w"}},
+ Seta={{.38,.05,.24,.55,0,.1,"y"},{.27,.38,.46,.46,45,0,"y"}}}
+local ICOL={w=C(255,255,255),d=C(35,35,55),r=C(240,60,70),g=C(60,220,110),b=C(80,200,255),y=C(255,215,50)}
+local function icon(name,parent,size,pos)
+ local h=Instance.new("Frame") h.Size=size or UDim2.fromScale(1,1) h.Position=pos or UDim2.new() h.BackgroundTransparency=1 h.Parent=parent
+ local a=Instance.new("UIAspectRatioConstraint",h)
+ for _,e in ICONS[name] or {} do
+  local f=Instance.new("Frame",h) f.Position=UDim2.fromScale(e[1],e[2]) f.Size=UDim2.fromScale(e[3],e[4]) f.Rotation=e[5] f.BorderSizePixel=0
+  Instance.new("UICorner",f).CornerRadius=UDim.new(e[6],0)
+  if e[7]=="ring" then f.BackgroundTransparency=1 local s=Instance.new("UIStroke",f) s.Thickness=5 s.Color=Color3.new(1,1,1) else f.BackgroundColor3=ICOL[e[7]] end
+ end
+ return h
+end
+-- barra de itens com miniaturas 3D
+game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
+local bar=Instance.new("Frame",gui) bar.Size=UDim2.new(1,0,0,64) bar.Position=UDim2.new(0,0,1,-70) bar.BackgroundTransparency=1
+local bl=Instance.new("UIListLayout",bar) bl.FillDirection=Enum.FillDirection.Horizontal bl.HorizontalAlignment=Enum.HorizontalAlignment.Center bl.Padding=UDim.new(0,8) bl.SortOrder=Enum.SortOrder.Name
+local function mini(name,view)
+ local function q(size,cf,col,shape) local p=Instance.new("Part",view) p.Size=size p.CFrame=cf p.Color=col p.Material=Enum.Material.SmoothPlastic if shape then p.Shape=shape end end
+ if name=="Bastao" then local r=CFrame.Angles(0,0,-.7) q(Vector3.new(1.4,.35,.35),r*CFrame.new(-1.8,0,0),C(40,30,30),Enum.PartType.Cylinder) q(Vector3.new(1.6,.5,.5),r*CFrame.new(-.4,0,0),C(196,145,85),Enum.PartType.Cylinder) q(Vector3.new(2.2,.8,.8),r*CFrame.new(1.4,0,0),C(205,155,95),Enum.PartType.Cylinder)
+ elseif name=="Tapete" then local r=CFrame.Angles(.9,.4,0) q(Vector3.new(4.6,.2,3.2),r,C(245,190,50)) q(Vector3.new(3.8,.24,2.5),r,C(110,25,140)) q(Vector3.new(1.4,.28,1.4),r*CFrame.Angles(0,.785,0),C(200,40,80))
+ elseif name=="Medusa" then q(Vector3.one*2.6,CFrame.new(),C(90,200,110),Enum.PartType.Ball) for k=-2,2 do q(Vector3.new(.4,1.4,.4),CFrame.new(k*.5,1.4,0)*CFrame.Angles(0,0,-k*.3),C(50,150,80)) end
+ else for k=-3,3 do q(Vector3.new(2.4,.22,2.4),CFrame.new(0,k*.45,0),k%2==0 and C(235,80,60) or C(190,190,200)) end end
+ local cam=Instance.new("Camera",view) cam.FieldOfView=30 cam.CFrame=CFrame.lookAt(Vector3.new(0,0,11),Vector3.zero) view.CurrentCamera=cam
+end
+local slots={}
+local function refreshBar()
+ local ch,bp=me.Character,me:FindFirstChildOfClass("Backpack") if not bp then return end
+ local tools={}
+ for _,src in {bp,ch} do if src then for _,t in src:GetChildren() do if t:IsA("Tool") then tools[t.Name]=t end end end end
+ for n,b in slots do if not tools[n] then b:Destroy() slots[n]=nil end end
+ for n,t in tools do
+  local b=slots[n]
+  if not b then
+   b=Instance.new("ImageButton",bar) b.Name=n b.Size=UDim2.fromOffset(62,62) b.BackgroundColor3=C(30,32,50) Instance.new("UICorner",b) Instance.new("UIStroke",b).Thickness=3
+   local v=Instance.new("ViewportFrame",b) v.Size=UDim2.fromScale(1,1) v.BackgroundTransparency=1 mini(n,v) slots[n]=b
+   b.Activated:Connect(function() local c=me.Character local h=c and c:FindFirstChildOfClass("Humanoid") if not h then return end local tool=c:FindFirstChild(n) if tool then h:UnequipTools() else local x=me.Backpack:FindFirstChild(n) if x then h:EquipTool(x) end end end)
+  end
+  b.UIStroke.Color=t.Parent==ch and C(255,210,50) or C(10,10,20)
+ end
+end
+task.spawn(function() while true do pcall(refreshBar) task.wait(.2) end end)
+local money=text("TextLabel","$0",UDim2.fromScale(.24,.075),UDim2.fromScale(.01,.88),gui,C(30,110,60)) money.BackgroundTransparency=1 money.TextColor3=C(90,255,110) money.TextXAlignment=Enum.TextXAlignment.Left stroke(money,nil,2).ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual
+local clock=text("TextLabel","",UDim2.fromScale(.3,.06),UDim2.fromScale(.35,.02),gui) clock.BackgroundTransparency=1
+local evbar=new("Frame",{Size=UDim2.fromScale(.6,.13),Position=UDim2.fromScale(.39,.86),BackgroundTransparency=1},gui)
+new("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,VerticalAlignment=Enum.VerticalAlignment.Bottom,Padding=UDim.new(0,5),Wraps=true},evbar)
+local icons={}
+local function events(t)
+ for n,f in icons do if not t[n] then f:Destroy() icons[n]=nil end end
+ for n,e in t do
+  local f=icons[n]
+  if not f then
+   f=new("Frame",{Name=n,Size=UDim2.fromOffset(48,48),BackgroundColor3=e.c},evbar) corner(f,24) stroke(f) grad(f)
+   icon(n,f,UDim2.fromScale(.72,.72),UDim2.fromScale(.14,.06))
+   local l=text("TextLabel","",UDim2.fromScale(1.1,.34),UDim2.fromScale(-.05,.72),f) l.Name="T" l.BackgroundTransparency=1
+   local sc=Instance.new("UIScale",f) sc.Scale=0 tween(sc,.5,{Scale=1},Enum.EasingStyle.Back)
+   icons[n]=f
+  end
+  f.T.Text=string.format("%d:%02d",math.max(0,e.left)//60,math.max(0,e.left)%60)
+ end
+end
+local panel=new("Frame",{Size=UDim2.fromScale(.62,.74),Position=UDim2.fromScale(.5,.5),AnchorPoint=Vector2.new(.5,.5),BackgroundColor3=C(28,30,48),Visible=false},gui) stroke(panel,nil,5) corner(panel,16)
+local pscale=Instance.new("UIScale",panel)
+local head=new("Frame",{Size=UDim2.fromScale(1,.14),BackgroundColor3=C(255,200,40)},panel) grad(head,nil,C(255,130,40))
+local title=text("TextLabel","",UDim2.fromScale(.75,.85),UDim2.fromScale(.03,.07),head) title.BackgroundTransparency=1 title.TextXAlignment=Enum.TextXAlignment.Left
+local close=button("X",UDim2.fromScale(.1,.82),UDim2.fromScale(.88,.09),head,C(230,50,70))
+local tabs=new("Frame",{Size=UDim2.fromScale(.24,.82),Position=UDim2.fromScale(.02,.16),BackgroundTransparency=1,Visible=false},panel)
+new("UIListLayout",{Padding=UDim.new(0,6)},tabs)
+local list=new("ScrollingFrame",{Size=UDim2.fromScale(.95,.82),Position=UDim2.fromScale(.025,.16),BackgroundTransparency=1,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=6,BorderSizePixel=0},panel)
+new("UIListLayout",{Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder},list)
+close.Activated:Connect(function() panel.Visible=false tab=nil end)
+local order=0
+local drafts={}
+local function row(t,fn,color)
+ order+=1
+ local b if fn then b=button(t,UDim2.new(1,-12,0,40),nil,list,color) b.Activated:Connect(fn) else b=text("TextLabel",t,UDim2.new(1,-12,0,30),nil,list,color) corner(b,8) end
+ b.LayoutOrder=order return b
+end
+local function input(hint)
+ order+=1 local b=new("TextBox",{Size=UDim2.new(1,-12,0,40),PlaceholderText=hint,Text=drafts[hint] or "",ClearTextOnFocus=false,TextSize=18,Font=Enum.Font.GothamBold,LayoutOrder=order,BackgroundColor3=Color3.new(1,1,1)},list) stroke(b)
+ b:GetPropertyChangedSignal("Text"):Connect(function() drafts[hint]=b.Text end) return b
+end
+local function send(...) R:FireServer(...) end
+local section,kind="Anúncio","dinheiro"
+local open
+local admin={
+["Anúncio"]=function() local b=input("Mensagem ou pergunta") row("Anunciar",function() send("admin","Anunciar",b.Text) end,C(40,160,90)) row("Abrir votação",function() send("admin","Votação",b.Text) end,C(60,110,220)) local t=input("Segundos do timer") row("Iniciar timer",function() send("admin","Timer",t.Text) end,C(200,120,30)) end,
+["Eventos"]=function() for _,e in {"Hacker","Chuva de Ouro","Tempestade de Diamante","Festa Arco-Íris","Noite das Estrelas","Gravidade Lunar","Turbo","Disco Maluco","Dinheiro em Dobro"} do row(e,function() send("admin","Evento",e) end,C(120,60,200)) end row("Parar todos",function() send("admin","Parar") end,C(200,50,60)) end,
+["Brainrots"]=function() local b=input("Número do Index e mutação (ex: 3 5)") row("Criar na esteira",function() send("admin","Brainrot",b.Text) end,C(40,160,90)) row("Mutações: 1 Normal, 2 Ouro, 3 Diamante, 4 Rainbow, 5 Hacker") for k,n in {"Mítica","Divina","Secreta","Admin"} do if k<4 or S.owner then row("Lucky Block "..n,function() send("admin","Lucky",tostring(k)) end,C(150,90,200)) end end local m=input("Quanto dinheiro") row("Me dar dinheiro",function() send("admin","Dinheiro",m.Text) end,C(40,160,90)) end,
+["Códigos"]=function()
+ local n=input("Nome do código")
+ row("Tipo: "..kind.." (toque para trocar)",function() local k={"dinheiro","rot","skin","pass","giro"} kind=k[table.find(k,kind)%#k+1] open("Admin") end,C(60,110,220))
+ local v=input(({dinheiro="Valor (ex: 10000)",rot="Nome ou número do brainrot",skin="Ouro, Diamante, Rainbow ou Hacker",pass="Dinheiro2x ou VIP",giro="Quantidade de giros"})[kind])
+ row("Criar código",function() send("admin","Código",n.Text.."|"..kind.."|"..v.Text) end,C(40,160,90))
+end,
+["Snap"]=function() row("Cai no mapa, estala os dedos e liga todos os eventos.") row("DAR O SNAP",function() panel.Visible=false tab=nil send("admin","Snap") end,C(150,30,200)) end}
+local pages={
+["Loja"]=function() for _,i in {{"Mola","Mola veloz","$5K"},{"Medusa","Olhar de Medusa","$50K"}} do row(i[2].."  "..i[3],function() send("buy",i[1]) end,C(40,160,90)) end row("Bastão e Tapete já vêm com você.") end,
+["Robux"]=function() for _,i in {{"Dinheiro2x","Dinheiro em dobro"},{"VIP","VIP (+50% de renda)"}} do row(i[2]..(S.passes[i[1]] and " OK" or ""),function() send("pass",i[1]) end,C(40,160,90)) end row("Pacote de $100K",function() send("product","Dinheiro") end,C(40,160,90)) end,
+["Index"]=function()
+ for m,mn in {"Normal","Ouro","Diamante","Rainbow","Hacker"} do
+  local n,total=0,0 for i=1,S.base do if not S.list[i].f and not S.list[i].lucky then total+=1 if S.index[m.."_"..i] then n+=1 end end end
+  row(mn..": "..n.."/"..total,function() drafts.index=m open("Index") end,C(120,70,190))
+  if (drafts.index or 1)==m then for i,d in S.list do if d.lucky then continue end local has=S.index[m.."_"..i] row(i..". "..(has and d.n or "???").." · "..S.rar[d.r]..(d.f and " (fusão)" or ""),nil,has and C(30,130,80) or C(55,55,70)) end end
+ end
+end,
+["Rebirth"]=function() row("Rebirths: "..S.rebirth) row("Precisa de $"..fmt(S.cost).." e destes brainrots:") for _,n in S.need do row(n.n..(n.has and "  (você tem)" or "  (falta)"),nil,n.has and C(30,130,80) or C(150,50,60)) end row("Fazer rebirth",function() send("rebirth") end,C(220,110,30)) end,
+["Skins"]=function() for _,s in {"Normal","Ouro","Diamante","Rainbow","Hacker"} do row(s..(S.skin==s and " (em uso)" or S.skins[s] and "" or " complete o index "..s),function() send("skin",s) end) end end,
+["Fusão"]=function() row("Funde seus 3 brainrots mais fracos.") row("Fundir agora",function() send("fuse") end,C(150,60,200)) end,
+["Códigos"]=function() local b=input("Digite o código") row("Resgatar",function() send("redeem",b.Text) end,C(40,160,90)) end,
+["Admin"]=function() admin[section]() end}
+function open(name)
+ if not S then return end
+ local keep=tab==name and list.CanvasPosition or Vector2.zero
+ if not panel.Visible or tab~=name then pscale.Scale=.5 tween(pscale,.3,{Scale=1},Enum.EasingStyle.Back) end
+ tab=name panel.Visible=true title.Text=name=="Admin" and "Painel Admin · "..me.Name or name order=0
+ local adm=name=="Admin" tabs.Visible=adm
+ list.Position=UDim2.fromScale(adm and .28 or .025,.16) list.Size=UDim2.fromScale(adm and .7 or .95,.82)
+ for _,c in list:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end
+ pages[name]() list.CanvasPosition=keep
+end
+for _,n in {"Anúncio","Eventos","Brainrots","Códigos","Snap"} do
+ button(n,UDim2.new(1,0,0,38),nil,tabs,C(70,75,105)).Activated:Connect(function() section=n open("Admin") end)
+end
+local side={}
+for i,e in {{"Index","",C(60,130,255)},{"Rebirth","",C(240,130,30)},{"Robux","",C(40,180,90)},{"Skins","",C(230,70,170)},{"Códigos","",C(150,80,230)},{"Admin","",C(90,100,40)}} do
+ local n=e[1]
+ local b=button("",UDim2.fromOffset(58,58),UDim2.new(0,8+((i-1)%2)*64,.2,((i-1)//2)*64),gui,e[3])
+ icon(n,b,UDim2.fromScale(.62,.62),UDim2.fromScale(.19,.05))
+ local lb=text("TextLabel",n,UDim2.fromScale(1,.3),UDim2.fromScale(0,.68),b) lb.BackgroundTransparency=1
+ b.Activated:Connect(function() open(n) end) side[n]=b
+end
+side.Admin.Visible=false
+local function banner(t,dur)
+ local b=text("TextLabel",t,UDim2.fromScale(.6,.08),UDim2.fromScale(.2,-.12),gui,C(40,40,70)) corner(b) stroke(b,C(255,200,40))
+ tween(b,.5,{Position=UDim2.fromScale(.2,.74)},Enum.EasingStyle.Back)
+ task.delay(dur or 3,function() b:Destroy() end)
+end
+local function announce(uid,name,msgText)
+ local f=new("Frame",{Size=UDim2.fromScale(.66,.17),Position=UDim2.fromScale(.17,-.25),BackgroundColor3=C(35,30,70)},gui) stroke(f,C(255,200,40),4) grad(f)
+ local img=new("ImageLabel",{Size=UDim2.fromScale(.9,.9),SizeConstraint=Enum.SizeConstraint.RelativeYY,Position=UDim2.fromScale(.015,.05),BackgroundColor3=C(255,200,40)},f) corner(img,100) stroke(img,Color3.new(1,1,1))
+ task.spawn(function() local ok,url=pcall(Players.GetUserThumbnailAsync,Players,uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) if ok and img.Parent then img.Image=url end end)
+ local n=text("TextLabel",""..name,UDim2.fromScale(.74,.32),UDim2.fromScale(.24,.08),f) n.BackgroundTransparency=1 n.TextColor3=C(255,215,70) n.TextXAlignment=Enum.TextXAlignment.Left
+ local m=text("TextLabel",msgText,UDim2.fromScale(.74,.5),UDim2.fromScale(.24,.43),f) m.BackgroundTransparency=1 m.TextXAlignment=Enum.TextXAlignment.Left
+ tween(f,.6,{Position=UDim2.fromScale(.17,.1)},Enum.EasingStyle.Back)
+ task.delay(6,function() tween(f,.4,{Position=UDim2.fromScale(.17,-.25)}) task.wait(.45) f:Destroy() end)
+end
+local function fx(props) local p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanQuery=false p.Material=Enum.Material.Neon for k,v in props do p[k]=v end p.Parent=workspace return p end
+local V3=Vector3.new
+local function fall(pos,what,col)
+ local p=fx({Transparency=1,Size=Vector3.one,Position=pos+V3(0,40,0)})
+ local g=Instance.new("BillboardGui",p) g.Size=UDim2.fromScale(5,5) g.AlwaysOnTop=true
+ icon(ICONS[what] and what or "Noite das Estrelas",g)
+ tween(p,.8,{Position=pos+V3(0,5,0)},Enum.EasingStyle.Bounce)
+ task.delay(.8,function()
+  local w=fx({Shape=Enum.PartType.Ball,Size=Vector3.one,Position=pos+V3(0,3,0),Color=col,Transparency=.3})
+  tween(w,.6,{Size=Vector3.one*14,Transparency=1}) task.wait(.7) w:Destroy() p:Destroy()
+ end)
+end
+local snapping=false
+local function snap(uid,name)
+ local who=Players:GetPlayerByUserId(uid)
+ local ch=who and who.Character
+ if snapping or not ch then return end
+ snapping=true
+ local made,con={},nil
+ local function keep(o) table.insert(made,o) return o end
+ local cam=workspace.CurrentCamera
+ local function finish()
+  if not snapping then return end snapping=false
+  if con then con:Disconnect() end
+  for _,o in made do o:Destroy() end
+  cam.CameraType=Enum.CameraType.Custom
+  local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid") if h then cam.CameraSubject=h end
+ end
+ task.delay(11,finish)
+ ch.Archivable=true
+ local clone=keep(ch:Clone())
+ for _,s in clone:GetDescendants() do if s:IsA("LuaSourceContainer") or s:IsA("Tool") then s:Destroy() elseif s:IsA("BasePart") then s.Anchored=false end end
+ for _,o in clone:GetDescendants() do if o:IsA("Animator") then o:Destroy() elseif o:IsA("Motor6D") then o.Transform=CFrame.new() end end
+ local hrp=clone:FindFirstChild("HumanoidRootPart") if not hrp then return finish() end
+ local hum=clone:FindFirstChildOfClass("Humanoid") hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+ local stand=.4+hrp.Size.Y/2+(hum.RigType==Enum.HumanoidRigType.R15 and hum.HipHeight or 2)
+ local joints={}
+ local function joint(n)
+  local j=clone:FindFirstChild(n,true) if not j then return end
+  if j:IsA("Motor6D") then return {j,"C0",j.C0} elseif j:IsA("AnimationConstraint") and j.Attachment0 then return {j.Attachment0,"CFrame",j.Attachment0.CFrame} end
+ end
+ for _,n in {"Waist","Neck","RightShoulder","LeftShoulder","RightHip","LeftHip","RightKnee","LeftKnee","RightElbow","LeftElbow"} do joints[n]=joint(n) end
+ local KNEEL={Waist={-.5,0},Neck={.35,0},RightShoulder={.9,0},LeftShoulder={-.6,-.9},RightHip={1.5,0},LeftHip={-.25,0},RightKnee={-1.5,0},LeftKnee={-1.7,0},RightElbow={.25,0},LeftElbow={1.1,0}}
+ local function pose(k,arm)
+  for n,j in joints do
+   local a=KNEEL[n] local x,z=a[1]*k,a[2]*k
+   if n=="RightShoulder" then x+=arm*2.2 elseif n=="RightElbow" then x+=arm*.9 elseif n=="LeftShoulder" then z-=arm*.35 elseif n=="Neck" then x+=arm*.2 end
+   j[1][j[2]]=j[3]*CFrame.Angles(x,0,z)
+  end
+ end
+ local SX=-92 local function at(y) return CFrame.lookAt(V3(SX,y,0),V3(0,y,0)) end
+ hrp.Anchored=true hrp.CFrame=at(150) clone.Parent=workspace
+ local aura=Instance.new("Highlight",clone) aura.FillTransparency=.85 aura.FillColor=C(170,60,255) aura.OutlineColor=C(230,180,255)
+ cam.CameraType=Enum.CameraType.Scriptable
+ local dim=keep(Instance.new("ColorCorrectionEffect",Lighting))
+ local cap=keep(text("TextLabel",name.." está chegando...",UDim2.fromScale(.8,.09),UDim2.fromScale(.1,.86),gui)) cap.BackgroundTransparency=1
+ local skip=keep(button("Pular ▶",UDim2.fromScale(.13,.07),UDim2.fromScale(.85,.04),gui,C(60,60,80))) skip.Activated:Connect(finish)
+ local function wave(col,size,dur,flat)
+  local w=keep(fx({Shape=flat and Enum.PartType.Cylinder or Enum.PartType.Ball,Size=flat and V3(.4,2,2) or Vector3.one*2,CFrame=flat and CFrame.new(SX,.8,0)*CFrame.Angles(0,0,math.pi/2) or CFrame.new(SX,4,0),Color=col,Transparency=.25}))
+  tween(w,dur,{Size=flat and V3(.4,size,size) or Vector3.one*size,Transparency=1})
+ end
+ local function smash()
+  for i=1,16 do
+   local a=i/16*math.pi*2+math.random()*.3 local pos=V3(SX,.48,0)
+   for k=1,4 do
+    local len=2+math.random()*3 local d=a+(math.random()-.5)
+    local nxt=pos+V3(math.cos(d)*len,0,math.sin(d)*len)
+    keep(fx({Size=V3(.9-k*.18,.15,len),CFrame=CFrame.lookAt((pos+nxt)/2,nxt),Color=k<3 and C(30,10,45) or C(180,80,255),Material=k<3 and Enum.Material.Slate or Enum.Material.Neon}))
+    pos=nxt
+   end
+  end
+  for i=1,45 do
+   local a=math.random()*math.pi*2 local r=3+math.random()*9
+   local c=keep(fx({Size=Vector3.one*(.6+math.random()*2),Position=V3(SX,1,0),Color=i%3==0 and C(215,60,55) or C(95,100,90),Material=Enum.Material.Slate}))
+   local mid=V3(SX,0,0)+V3(math.cos(a)*r*.6,4+math.random()*9,math.sin(a)*r*.6)
+   tween(c,.35,{Position=mid,Orientation=V3(math.random(360),math.random(360),0)})
+   task.delay(.35,function() if c.Parent then TS:Create(c,TweenInfo.new(.45,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=V3(SX+math.cos(a)*r,.9,math.sin(a)*r)}):Play() end end)
+  end
+  wave(C(255,255,255),60,.7,true) wave(C(170,70,255),90,1.2,true)
+ end
+ local t0=os.clock() local hit,snapped=false,false
+ con=Run.RenderStepped:Connect(function()
+  local t=os.clock()-t0
+  local y=t<1.2 and 150+(stand-1.4-150)*(t/1.2)^2 or stand-1.4*math.clamp(1-(t-2.8)/1.2,0,1)
+  hrp.CFrame=at(y)
+  local k=t<1 and .4 or math.clamp(1-(t-2.8)/1.2,0,1)
+  local arm=math.clamp((t-4.3)/1,0,1)
+  pcall(pose,k,arm)
+  local look=V3(SX,math.min(y,40),0)
+  local back=math.clamp((t-4.6)/1.2,0,1)
+  local ang=.6+back*2.5
+  local dist=t<1.2 and 34 or t<6 and 17-math.min(t-1.2,4)*1.8 or 10+(t-6)*9
+  local shake=((t>1.2 and t<1.9) or (t>6 and t<6.6)) and V3(math.random()-.5,math.random()-.5,0)*1.6 or Vector3.zero
+  cam.CFrame=CFrame.lookAt(V3(SX+math.cos(ang)*dist,4+(t<1.2 and 6 or 0)+back*5,math.sin(ang)*dist)+shake,look+V3(back*14,0,0)+shake)
+  dim.Saturation=(t>4 and t<6) and -(t-4)/2.5 or 0
+  if t>=1.2 and not hit then hit=true smash() cap.Text="" end
+  if t>=2.8 and not snapped then cap.Text=name.." se levanta..." end
+  if t>=6 and not snapped then
+   snapped=true cap.Text=""..name.." ESTALOU! TODOS OS EVENTOS LIGADOS!" cap.TextColor3=C(255,220,60)
+   dim.Brightness=1 tween(dim,1.2,{Brightness=0})
+   local spark=keep(fx({Shape=Enum.PartType.Ball,Size=Vector3.one,Position=(clone:FindFirstChild("RightHand") or hrp).Position,Color=C(255,230,100)}))
+   tween(spark,.6,{Size=Vector3.one*9,Transparency=1})
+   for i,col in {C(255,60,60),C(255,200,40),C(60,255,120),C(60,180,255),C(190,80,255)} do
+    task.delay(i*.18,function() if snapping then wave(col,230,2) end end)
+    local beam=keep(fx({Size=V3(2,200,2),Position=V3(math.cos(i*1.26)*30,100,math.sin(i*1.26)*30),Color=col,Transparency=.3}))
+    tween(beam,2.5,{Transparency=1,Size=V3(9,200,9)})
+   end
+  end
+  if t>=9 then finish() end
+ end)
+end
+
+local timerEnd,disco=0,false
+local live={}
+R.OnClientEvent:Connect(function(kind_,a,b,c)
+ if kind_=="state" then
+  S=a money.Text="$"..fmt(S.money)..(S.spins>0 and "  "..S.spins or "") side.Admin.Visible=S.admin
+  events(S.events) live=S.events
+  disco=S.events["Disco Maluco"]~=nil if not disco then Lighting.Ambient=C(70,70,70) end
+  if tab and tab~="Códigos" and tab~="Admin" then
+   local key=tab..S.rebirth..S.skin..game:GetService("HttpService"):JSONEncode({S.index,S.passes,S.skins})
+   if key~=panel:GetAttribute("key") then panel:SetAttribute("key",key) open(tab) end
+  end
+ elseif kind_=="msg" then banner(a,3)
+ elseif kind_=="announce" then announce(a,b,c)
+ elseif kind_=="open" then open(a)
+ elseif kind_=="event" then banner("EVENTO: "..a,4)
+ elseif kind_=="timer" then timerEnd=os.clock()+a
+ elseif kind_=="fall" then fall(a,b,c)
+ elseif kind_=="knock" then local r=me.Character and me.Character:FindFirstChild("HumanoidRootPart") if r then r.AssemblyLinearVelocity=a end
+ elseif kind_=="vote" then
+  local f=new("Frame",{Size=UDim2.fromScale(.36,.24),Position=UDim2.fromScale(.62,.25),BackgroundColor3=C(35,30,70)},gui) stroke(f,C(255,200,40))
+  local q=text("TextLabel",a,UDim2.fromScale(.9,.5),UDim2.fromScale(.05,.05),f) q.BackgroundTransparency=1
+  for i,v in {"Sim","Não"} do local bt=button(v,UDim2.fromScale(.42,.32),UDim2.fromScale(i==1 and .05 or .53,.62),f,i==1 and C(40,160,80) or C(200,50,60)) bt.Activated:Connect(function() send("vote",v) f:Destroy() end) end
+  task.delay(20,function() f:Destroy() end)
+ elseif kind_=="snap" then snap(a,b)
+ end
+end)
+send("state")
+
+Run.RenderStepped:Connect(function()
+ local t=os.clock()
+ clock.Text=timerEnd>t and string.format("%d:%02d",math.ceil(timerEnd-t)//60,math.ceil(timerEnd-t)%60) or ""
+ if disco then Lighting.Ambient=Color3.fromHSV(t%1,.8,1) end
+ for _,d in CS:GetTagged("Door") do
+  local on=d:GetAttribute("Locked")==true
+  d.CanCollide=on and d:GetAttribute("Owner")~=me.UserId
+  for i,bar in d:GetChildren() do if bar:IsA("BasePart") then bar.Transparency=on and .1+math.abs(math.sin(t*4+i*.5))*.3 or 1 end end
+ end
+ for _,w in CS:GetTagged("Carpet") do local i=w:GetAttribute("I") w.C0=CFrame.new(0,-3.3+math.sin(t*6+i*.8)*.2,(i-4)*1.1)*CFrame.Angles(math.cos(t*6+i*.8)*.18,0,0) end
+ for _,p in CS:GetTagged("Float") do p.CFrame=CFrame.new(p.Position.X,8+math.sin(t*2),p.Position.Z)*CFrame.Angles(0,t,0) end
+ local hue=Color3.fromHSV(t/3%1,.8,1)
+ for _,p in CS:GetTagged("Rainbow") do p.Color=hue end
+ for _,g in CS:GetTagged("Matrix") do g.TextTransparency=.15+math.abs(math.sin(t*4))*.4 end
+ for i,m in CS:GetTagged("Rot") do
+  local root=m.PrimaryPart
+  if root and (root.Position-workspace.CurrentCamera.CFrame.Position).Magnitude<220 then
+   if m:GetAttribute("Owner") then local pp=root:FindFirstChildOfClass("ProximityPrompt") if pp then pp.ActionText=m:GetAttribute("Owner")==me.UserId and "Vender" or "Roubar" end end
+   local walk=m:GetAttribute("Walk")
+   local bob=walk and math.abs(math.sin(t*9+i))*.45 or math.sin(t*2+i)*.12
+   local base=root.CFrame*CFrame.new(0,bob,0)*CFrame.Angles(0,0,walk and math.sin(t*9+i)*.09 or math.sin(t*1.3+i)*.04)
+   for _,p in m:GetChildren() do
+    local off=p:GetAttribute("O")
+    if off and p~=root then
+     local leg=p:GetAttribute("L")
+     local swing=leg~=0 and walk and math.sin(t*9+i)*.6*leg or 0
+     local pivot=CFrame.new(0,off.Y+.6,0)
+     p.CFrame=base*(swing~=0 and pivot*CFrame.Angles(swing,0,0)*pivot:Inverse()*off or off)
+    end
+   end
+  end
+ end
+ local ch=me.Character
+ local hrp=ch and ch:FindFirstChild("HumanoidRootPart")
+ if hrp and ch:FindFirstChild("Tapete") then
+  local h=ch.Humanoid
+  local up=h.Jump and 35 or (hrp.Position.Y>5 and -8 or 0)
+  hrp.AssemblyLinearVelocity=h.MoveDirection*55+Vector3.new(0,up,0)
+ end
+end)
+
+-- efeitos dos eventos pelo mapa
+task.spawn(function() while true do task.wait(.12)
+ local hrp=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+ if hrp then for name,e in live do
+  local pos=Vector3.new(hrp.Position.X+math.random(-70,70),34,math.random(-60,60))
+  local p=fx({Size=Vector3.new(.35,.35,.35),Position=pos,Color=e.c})
+  if name=="Hacker" then
+   p.Transparency=1
+   local g=Instance.new("BillboardGui",p) g.Size=UDim2.fromScale(1.6,9)
+   local t=Instance.new("TextLabel",g) t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.TextColor3=C(0,255,90) t.Font=Enum.Font.Code t.TextScaled=true
+   local s="" for _=1,7 do s..=math.random(0,1).."\n" end t.Text=s
+   if math.random()<.25 then local r=fx({Size=Vector3.new(math.random(4,10),.1,.4),Position=Vector3.new(pos.X,.6,pos.Z),Color=C(0,255,90)}) TS:Create(r,TweenInfo.new(1),{Transparency=1,Size=Vector3.new(18,.1,.2)}):Play() game.Debris:AddItem(r,1) end
+  elseif name=="Turbo" then p.Size=Vector3.new(7,.15,.15)
+  elseif name=="Chuva de Ouro" or name=="Tempestade de Diamante" then p.Size=Vector3.new(.4,2,.4) p.Material=Enum.Material.Glass end
+  TS:Create(p,TweenInfo.new(2.4,Enum.EasingStyle.Linear),{Position=name=="Gravidade Lunar" and pos-Vector3.new(0,10,0) or Vector3.new(pos.X,1,pos.Z),Orientation=Vector3.new(0,180,name=="Festa Arco-Íris" and 180 or 0)}):Play()
+  game.Debris:AddItem(p,2.4)
+ end end
+end end)
+-- tutorial
+local arrow=fx({Size=Vector3.one,Transparency=1,Position=Vector3.new(0,-50,0)})
+local ag=Instance.new("BillboardGui",arrow) ag.Size=UDim2.fromScale(5,5) ag.AlwaysOnTop=true icon("Seta",ag)
+local tip=text("TextLabel","Compre seu primeiro Noobini! Siga a seta.",UDim2.fromScale(.6,.07),UDim2.fromScale(.2,.1),gui,C(40,40,75)) corner(tip)
+Run.RenderStepped:Connect(function()
+ local goal
+ if S and S.tut then for _,m in CS:GetTagged("Rot") do if m:GetAttribute("Id")==1 and m:GetAttribute("Walk") and not m:GetAttribute("Buyer") and not m:GetAttribute("Owner") and m.PrimaryPart then goal=m.PrimaryPart.Position break end end end
+ tip.Visible=S~=nil and S.tut==true
+ arrow.Position=goal and goal+Vector3.new(0,13+math.sin(os.clock()*6),0) or Vector3.new(0,-50,0)
+ ag.Enabled=goal~=nil
+ for i,q in CS:GetTagged("Blink") do q.Transparency=math.floor(os.clock()*4+i)%2==0 and 0 or .7 end
+end)
+]]></ProtectedString></Properties></Item></Item></Item></roblox>
